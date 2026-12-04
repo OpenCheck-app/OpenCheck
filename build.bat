@@ -30,5 +30,5 @@ if errorlevel 1 (
 
 echo.
 echo Done. The app is in the "out" folder: out\Lucid.exe
-echo Share the whole "out" folder (zip it). The .exe needs the WebView2 .dll files next to it.
+echo This local build needs the WebView2 .dll files next to Lucid.exe. Official releases are a single Lucid.exe.
 pause

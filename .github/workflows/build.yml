@@ -33,27 +33,41 @@ jobs:
 
       # Code signing (optional, recommended): see "Signing" in README.md.
 
+      # One file for players: the two WebView2 .NET libraries are merged into Lucid.exe at build time
+      # (nothing is unpacked or loaded from memory at run time), and Microsoft's loader is carried as a resource.
+      - name: Merge into a single Lucid.exe
+        shell: pwsh
+        run: |
+          nuget install ILRepack -Version 2.0.18 -OutputDirectory tools -NonInteractive | Out-Null
+          $ilr = (Get-ChildItem tools -Recurse -Filter ILRepack.exe | Select-Object -First 1).FullName
+          New-Item -ItemType Directory pkg | Out-Null
+          & $ilr /out:pkg/Lucid.exe /targetplatform:v4 /ndebug /lib:out out/Lucid.exe out/Microsoft.Web.WebView2.Core.dll out/Microsoft.Web.WebView2.WinForms.dll
+          if ($LASTEXITCODE -ne 0) { Write-Error "Merging failed"; exit 1 }
+
+      - name: Check the single file is complete
+        shell: pwsh
+        run: |
+          $asm = [Reflection.Assembly]::LoadFile((Resolve-Path pkg/Lucid.exe).Path)
+          foreach ($t in "Microsoft.Web.WebView2.Core.CoreWebView2Environment", "Microsoft.Web.WebView2.WinForms.WebView2", "PCCheck.WebViewLoader") {
+            if (-not $asm.GetType($t)) { Write-Error "Missing $t in Lucid.exe"; exit 1 }
+          }
+          foreach ($r in "WebView2Loader.dll", "index.html", "signatures.json") {
+            if (-not ($asm.GetManifestResourceNames() -contains $r)) { Write-Error "Missing resource $r in Lucid.exe"; exit 1 }
+          }
+          "Lucid.exe holds everything it needs."
+
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory dist | Out-Null
-          New-Item -ItemType Directory pkg | Out-Null
-          Get-ChildItem out -Recurse -File | Where-Object { $_.Extension -notin '.pdb', '.xml' } | ForEach-Object {
-            $rel = $_.FullName.Substring((Resolve-Path out).Path.Length + 1)
-            $dest = Join-Path pkg $rel
-            New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
-            Copy-Item $_.FullName $dest
-          }
-          Copy-Item README.md pkg/README.md
-          Compress-Archive -Path pkg/* -DestinationPath dist/Lucid.zip
-          $exe = (Get-FileHash pkg/Lucid.exe -Algorithm SHA256).Hash.ToLower()
-          $zip = (Get-FileHash dist/Lucid.zip -Algorithm SHA256).Hash.ToLower()
-          "$exe  Lucid.exe`n$zip  Lucid.zip" | Out-File dist/SHA256SUMS.txt -Encoding ascii
+          Copy-Item pkg/Lucid.exe dist/Lucid.exe
+          $exe = (Get-FileHash dist/Lucid.exe -Algorithm SHA256).Hash.ToLower()
+          "$exe  Lucid.exe" | Out-File dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
           "### SHA-256`n``````n$(Get-Content dist/SHA256SUMS.txt -Raw)``````" >> $env:GITHUB_STEP_SUMMARY
 
       # Safety gate: Microsoft Defender (latest definitions, cloud protection on, never uploads the file) must find
-      # nothing in the .exe or the .zip. If it does, the build fails and no release is published.
+      # nothing in Lucid.exe. If it does, the build fails and no release is published.
       - name: Scan with Microsoft Defender
         shell: pwsh
         run: |
@@ -63,7 +77,7 @@ jobs:
           & $mp -SignatureUpdate | Out-Host
           Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, AntivirusSignatureVersion, AMEngineVersion | Out-Host
           $failed = $false
-          foreach ($f in @("pkg/Lucid.exe", "dist/Lucid.zip")) {
+          foreach ($f in @("dist/Lucid.exe")) {
             $full = (Resolve-Path $f).Path
             & $mp -Scan -ScanType 3 -File $full -DisableRemediation | Out-Host
             $code = $LASTEXITCODE
@@ -73,17 +87,15 @@ jobs:
           }
           Get-MpThreatDetection | Format-List | Out-Host
           if ($failed) { exit 1 }
-          "### Microsoft Defender`nLucid.exe and Lucid.zip scanned clean with the latest definitions." >> $env:GITHUB_STEP_SUMMARY
+          "### Microsoft Defender`nLucid.exe scanned clean with the latest definitions." >> $env:GITHUB_STEP_SUMMARY
 
       # Signed proof that these files were built by this workflow from this repo's public code.
-      # Anyone can check a download with:  gh attestation verify Lucid.zip --repo OWNER/REPO
+      # Anyone can check a download with:  gh attestation verify Lucid.exe --repo OWNER/REPO
       - name: Attest build provenance
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v1
         with:
-          subject-path: |
-            dist/Lucid.zip
-            pkg/Lucid.exe
+          subject-path: dist/Lucid.exe
 
       - uses: actions/upload-artifact@v4
         with:
@@ -104,5 +116,5 @@ jobs:
           body_path: .github/RELEASE_TEMPLATE.md
           append_body: true
           files: |
-            dist/Lucid.zip
+            dist/Lucid.exe
             dist/SHA256SUMS.txt

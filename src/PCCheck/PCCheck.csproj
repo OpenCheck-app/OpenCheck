@@ -41,6 +41,8 @@
     <!-- The UI and cheat list are built into the .exe so they can't be swapped out. -->
     <EmbeddedResource Include="ui\index.html" LogicalName="index.html" />
     <EmbeddedResource Include="signatures.json" LogicalName="signatures.json" />
+    <!-- Microsoft's signed WebView2 loader, carried inside Lucid.exe so it ships as a single file (see WebViewLoader.cs). -->
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.web.webview2\1.0.2210.55\runtimes\win-x64\native\WebView2Loader.dll" LogicalName="WebView2Loader.dll" Link="WebView2Loader.dll" Condition="'$(NuGetPackageRoot)' != ''" />
   </ItemGroup>
 
 </Project>

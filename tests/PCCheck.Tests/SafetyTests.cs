@@ -47,7 +47,19 @@ namespace PCCheck.Tests
 
         [Fact] public void Never_opens_handles_for_writing() { AssertNotUsed(@"GENERIC_WRITE|GENERIC_ALL|WriteFile\(|FSCTL_DELETE|FSCTL_CREATE|FileAccess\.(Write|ReadWrite)|FileMode\.(Create|Append|Truncate|OpenOrCreate)", "write access is not allowed"); }
 
-        [Fact] public void Only_the_report_is_written() { AssertNotUsed(@"File\.(WriteAll|AppendAll)|new StreamWriter|new BinaryWriter|Directory\.CreateDirectory", "only ReportWriter may write (the saved report)", "ReportWriter.cs"); }
+        [Fact] public void Only_the_report_is_written() { AssertNotUsed(@"File\.(WriteAll|AppendAll)|new StreamWriter|new BinaryWriter|Directory\.CreateDirectory", "only ReportWriter may write (the saved report), and WebViewLoader its one Microsoft file", "ReportWriter.cs", "WebViewLoader.cs"); }
+
+        /// <summary>The single-file build saves exactly one file of its own: Microsoft's WebView2 loader, into Lucid's folder in LocalAppData, checked by fingerprint.</summary>
+        [Fact]
+        public void Loader_is_the_only_extra_file_and_stays_in_Lucids_folder()
+        {
+            string code = File.ReadAllText(Path.Combine(Repo.Root, "src", "PCCheck", "WebViewLoader.cs"));
+            Assert.Contains("SpecialFolder.LocalApplicationData", code);
+            Assert.Contains("\"Lucid\"", code);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(code, @"File\.WriteAllBytes\(").Cast<System.Text.RegularExpressions.Match>());
+            Assert.Contains("Sha256(File.ReadAllBytes(path)) != expectedSha", code);   // what was written is checked before use
+            Assert.DoesNotMatch(@"Assembly\.Load|Process\.Start|WebClient|HttpClient", code);
+        }
 
         [Fact]
         public void Ui_cannot_reach_the_internet()

@@ -44,6 +44,7 @@ namespace PCCheck.Engine
                 {
                     string path = m.FileName ?? "";
                     if (TraceParsers.IsSandboxModule(path)) sandbox = Path.GetFileName(path);
+                    else if (WebViewLoader.IsOurLoader(path)) continue;   // Lucid's own copy of Microsoft's loader, checked by fingerprint
                     else if (!TraceParsers.IsTrustedModulePath(path, appDir, windowsDir)) odd.Add(path);
                 }
             }
