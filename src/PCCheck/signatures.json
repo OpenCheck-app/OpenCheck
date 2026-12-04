@@ -8,7 +8,7 @@
     "severity: high = cheat, medium = suspicious tool, info = context only (never causes FLAGGED by itself).",
     "Generic tokens (like 'robloxexecutor') catch renamed or unknown tools. No list can catch every cheat, so the checker also looks at behavior: executor folders, deleted files, antivirus exclusions and firewall rules."
   ],
-  "version": "2026-12-04a",
+  "version": "2026-12-04b",
   "nameSuffixes": [
     "ui",
     "bootstrapper",
@@ -621,6 +621,128 @@
       "strict": false,
       "folders": [],
       "note": "Only cheat-specific names are matched, because \"Predator\" is also Acer's gaming software."
+    },
+    {
+      "name": "Lucid executor",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "lucidexecutor",
+        "lucidexploit",
+        "lucidinjector",
+        "lucidrbx",
+        "lucidroblox",
+        "lucidloader"
+      ],
+      "strict": false,
+      "folders": [],
+      "note": "A paid Roblox executor that shares its name with this checker. Only its executor-specific names are matched, never Lucid.exe itself."
+    },
+    {
+      "name": "Lynx",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "lynx",
+        "lynxexecutor",
+        "lynxroblox"
+      ],
+      "strict": true,
+      "folders": []
+    },
+    {
+      "name": "Athena",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "athenaexecutor",
+        "athenaroblox",
+        "athenarbx"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Argon",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "argonexecutor",
+        "argonroblox",
+        "argonrbx"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Apple-Ware",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "appleware"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Mint executor",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "mintexecutor",
+        "mintroblox",
+        "mintrbx"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Ember",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "emberexecutor",
+        "emberroblox",
+        "emberrbx"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Ronin",
+      "category": "External",
+      "severity": "high",
+      "match": [
+        "roninexternal",
+        "roninroblox",
+        "roninrbx",
+        "roninloader"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Focus",
+      "category": "External",
+      "severity": "high",
+      "match": [
+        "focusexternal",
+        "focusroblox",
+        "focusrbx"
+      ],
+      "strict": false,
+      "folders": []
+    },
+    {
+      "name": "Assembly",
+      "category": "Internal executor",
+      "severity": "high",
+      "match": [
+        "assemblyexecutor",
+        "assemblyroblox"
+      ],
+      "strict": false,
+      "folders": []
     },
     {
       "name": "Generic executor",

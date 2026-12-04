@@ -204,6 +204,9 @@ namespace PCCheck.Engine
                     catch { }
                 }
             }
+            var injected = new List<string>();
+            try { CheckRobloxModules(injected); } catch (Exception ex) { notes.Add("Roblox modules: " + ex.Message); }
+            if (injected.Count > 0) return (running > 0 ? running + " running now, " : "") + "something injected into Roblox";
             return running == 0 ? "Nothing running" : running + " running now";
         }
     }

@@ -24,6 +24,12 @@ namespace PCCheck.Engine
             ScanDmaUsbTools(found);
             Tick("Looking for a second Windows install", 0.85);
             ScanOtherWindowsInstalls(found);
+            Tick("Looking for hidden drives", 0.9);
+            ScanHiddenVolumes(found);
+            Tick("Checking for locked folders", 0.93);
+            CheckLockedFolders(found);
+            Tick("Checking scheduled tasks", 0.97);
+            ScanScheduledTasks(found);
             return found.Count == 0 ? "Nothing hidden found" : string.Join(", ", found);
         }
 

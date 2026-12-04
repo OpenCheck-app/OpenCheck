@@ -185,6 +185,15 @@ namespace PCCheck.Engine
                 if (matcher.MatchName(p.Path) != null || packedFound >= 8) continue;   // already reported by name
 
                 var traits = TraceParsers.InspectPe(bytes);
+                if (traits.IsPe && bytes.Length < (24 << 20) && TraceParsers.HasCheatAuthLibrary(bytes) && Native.IsSigned(p.Path) != true)
+                {
+                    var a = Simple("Program with a cheat login system ran", "Unknown loader", Severity.High, Evidence.Ran, Groups.Cheat, p.Times.First(), p.Path, "Program file check",
+                        "This unsigned program has the licence-key login library built in that paid cheat loaders use to check a buyer's key before loading the cheat. Ask what it is.");
+                    a.Sha256 = sha;   // strong, but not proof on its own: staff decide
+                    foreach (var t in p.Times) a.RunTimes.Add(t);
+                    Add(a);
+                    continue;
+                }
                 if (!traits.IsPe || traits.Packer == null) continue;
                 if (Native.IsSigned(p.Path) == true) continue;   // signed by a publisher: not a cheat loader shape
                 packedFound++;

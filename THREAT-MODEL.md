@@ -16,6 +16,13 @@ Coverage: **Strong** = caught in normal cases. **Partial** = caught often, or fl
 | Hide it in a file stream (`notes.txt:loader.exe`) | BAM records the stream path | Strong |
 | Run it from a USB stick, virtual disk or RAM disk | BAM path on a drive that isn't connected now | Partial |
 | Use another Windows account | Every account is read | Strong |
+| Rename it with look-alike or invisible characters (a Cyrillic "а", a zero-width space, right-to-left override) | Names are read with those characters folded back to plain letters; the disguised name itself is flagged | Strong |
+| Rename it to look like a picture or text file (`cheat.png`) and run it | BAM and Prefetch record it running as a program | Strong |
+| Keep it on a hidden partition with no drive letter | BAM records the letterless volume path; hidden partitions are listed | Strong |
+| Launch it from a scheduled task | Task files are read for cheat names and for programs started from Downloads, Desktop, Documents or Temp | Strong |
+| Inject a DLL into Roblox | Files loaded into a running Roblox that aren't Roblox, Windows, an installed program, a known overlay or signed | Strong while Roblox is open |
+| Load a kernel cheat with a vulnerable signed driver (kdmapper and similar) | The driver's service install, even after it's deleted | Strong |
+| Paid loader with a renamed, repacked file | The licence-login library inside it; packed, unsigned, overlay and online traits | Strong for most paid loaders |
 
 ## Wiping or switching off the records
 
@@ -27,6 +34,9 @@ Coverage: **Strong** = caught in normal cases. **Partial** = caught often, or fl
 | Wipe Prefetch or Roblox logs | Bulk deletions; Roblox ran with no log covering it | Strong |
 | Wipe UserAssist | An account used for weeks with almost no program history | Partial |
 | Switch off BAM, event logging, SysMain, PCA or app-launch tracking before cheating | The service or setting is off | Strong (shown for review, since some tweak guides do it too) |
+| Turn records off by policy (PCA, recent files) | The policy values | Strong |
+| Pause the recording service without stopping it | Lucid checks that Windows recorded Lucid itself running; if not, recording was paused | Strong |
+| Lock a folder's permissions so a checker can't read it | Folders in the profile that even an administrator can't open | Strong |
 | Change the PC clock | Time-changed event | Strong |
 | Turn off Windows Security or add exclusions | Defender events, exclusions | Strong |
 | Reset Windows | Install date, new account | Strong (shows the reset; what was there before is gone) |

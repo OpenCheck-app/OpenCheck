@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -453,6 +454,126 @@ namespace PCCheck.Engine
             }
             if (p.Contains(@"\microsoft\edgewebview\") || p.Contains(@"\microsoft\edge\application\")) return true;
             return false;
+        }
+
+        // ---------- disguises ----------
+
+        static readonly Dictionary<char, char> Lookalikes = new Dictionary<char, char>
+        {
+            // Cyrillic and Greek letters that look like Latin ones, used to rename a cheat so name checks miss it
+            {'\u0430','a'},{'\u0435','e'},{'\u043E','o'},{'\u0440','p'},{'\u0441','c'},{'\u0443','y'},{'\u0445','x'},{'\u0456','i'},{'\u0458','j'},
+            {'\u0455','s'},{'\u0501','d'},{'\u04CF','l'},{'\u043A','k'},{'\u043C','m'},{'\u043D','h'},{'\u0442','t'},{'\u0432','b'},{'\u0410','a'},
+            {'\u0415','e'},{'\u041E','o'},{'\u0420','p'},{'\u0421','c'},{'\u0425','x'},{'\u0406','i'},{'\u0408','j'},{'\u041A','k'},{'\u041C','m'},
+            {'\u041D','h'},{'\u0422','t'},{'\u0412','b'},{'\u03BF','o'},{'\u03B1','a'},{'\u03BD','v'},{'\u03B9','i'},{'\u03BA','k'},{'\u03C1','p'},
+            {'\u03C4','t'},{'\u03C5','u'},{'\u03C7','x'},{'\u039F','o'},{'\u0391','a'},{'\u0392','b'},{'\u0395','e'},{'\u0396','z'},{'\u0397','h'},
+            {'\u0399','i'},{'\u039A','k'},{'\u039C','m'},{'\u039D','n'},{'\u03A1','p'},{'\u03A4','t'},{'\u03A5','y'},{'\u03A7','x'},{'\u0131','i'}
+        };
+
+        /// <summary>Turns a disguised name back into plain letters: drops invisible characters, accents and look-alike letters, and folds full-width forms.</summary>
+        public static string FoldLookalikes(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            string n;
+            try { n = s.Normalize(NormalizationForm.FormKD); } catch { n = s; }
+            var sb = new StringBuilder(n.Length);
+            foreach (char c in n)
+            {
+                var cat = CharUnicodeInfo.GetUnicodeCategory(c);
+                if (cat == UnicodeCategory.Format || cat == UnicodeCategory.NonSpacingMark || cat == UnicodeCategory.EnclosingMark) continue;
+                char m;
+                sb.Append(Lookalikes.TryGetValue(c, out m) ? m : c);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>True when a file name hides characters (zero-width, right-to-left override) or mixes look-alike letters from another alphabet into a Latin name.</summary>
+        public static bool HasHiddenCharacters(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            bool latin = false, lookalike = false;
+            foreach (char c in name)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) return true;
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) latin = true;
+                else if (Lookalikes.ContainsKey(c)) lookalike = true;
+            }
+            return latin && lookalike;
+        }
+
+        static readonly HashSet<string> DataExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico", ".txt", ".log", ".ini", ".cfg", ".json", ".xml", ".dat", ".bin",
+            ".mp3", ".mp4", ".wav", ".ogg", ".mkv", ".pdf", ".doc", ".docx", ".zip", ".rar", ".7z", ".ttf", ".otf", ".lua", ".luau", ".csv", ".db"
+        };
+
+        /// <summary>A program that ran but whose file name pretends to be something else (a picture, a text file, an archive).</summary>
+        public static bool IsDisguisedProgramPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string name;
+            try { name = Path.GetFileName(path.TrimEnd('\\')); } catch { return false; }
+            if (string.IsNullOrEmpty(name) || name.IndexOf(':') >= 0) return false;
+            string ext;
+            try { ext = Path.GetExtension(name); } catch { return false; }
+            return DataExtensions.Contains(ext);
+        }
+
+        /// <summary>A program path on a drive that has no letter (a hidden partition or volume shadow copy), as BAM records it.</summary>
+        public static bool IsLetterlessVolumePath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            return path.StartsWith(@"\Device\HarddiskVolume", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static readonly HashSet<string> LoaderDrivers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            // Signed but vulnerable drivers that cheat loaders (kdmapper and similar) load to get into the kernel
+            "iqvw64e.sys", "gdrv.sys", "rtcore64.sys", "dbutil_2_3.sys", "capcom.sys", "asio.sys", "asio64.sys", "asio2.sys", "asio3.sys",
+            "winio64.sys", "ene.sys", "mhyprot2.sys", "mhyprot3.sys", "atillk64.sys", "glckio2.sys", "bsmi.sys", "amifldrv64.sys", "nvoclock.sys", "procexp152.sys"
+        };
+
+        /// <summary>A known abusable driver loaded from a personal or temporary folder: how kernel cheats get loaded.</summary>
+        public static bool IsLoaderDriver(string imagePath)
+        {
+            if (string.IsNullOrEmpty(imagePath)) return false;
+            string file;
+            try { file = Path.GetFileName(imagePath.Trim('"', ' ').Split('"')[0]); } catch { return false; }
+            return file != null && LoaderDrivers.Contains(file);
+        }
+
+        static readonly string[] OverlayModules =
+        {
+            "discordhook64.dll", "discord_overlay", "graphics-hook64.dll", "gameoverlayrenderer64.dll", "rtsshooks64.dll", "nvspcap64.dll",
+            "overwolf", "medal", "obs-vulkan64.dll", "obs-opengl", "fpsmonitor", "razer", "action_x64.dll", "playclaw", "bdcamvk64.dll", "bdcap64.dll"
+        };
+
+        /// <summary>Well-known overlays and recorders that hook into games (Discord, OBS, Steam, Medal, Overwolf, RivaTuner, NVIDIA).</summary>
+        public static bool IsKnownOverlayModule(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string p = path.ToLowerInvariant();
+            return OverlayModules.Any(o => p.Contains(o));
+        }
+
+        /// <summary>The program file contains the KeyAuth or similar licence-login library that cheat loaders use.</summary>
+        public static bool HasCheatAuthLibrary(byte[] bytes)
+        {
+            if (bytes == null) return false;
+            foreach (var marker in AuthMarkers) if (IndexOf(bytes, marker) >= 0) return true;
+            return false;
+        }
+
+        static readonly byte[][] AuthMarkers = { Encoding.ASCII.GetBytes(Decode("xrlnhgu.jva")), Encoding.ASCII.GetBytes(Decode("XrlNhgu")), Encoding.ASCII.GetBytes(Decode("rNhgu.pp")) };
+
+        static int IndexOf(byte[] hay, byte[] needle)
+        {
+            for (int i = 0, last = hay.Length - needle.Length; i <= last; i++)
+            {
+                int j = 0;
+                while (j < needle.Length && hay[i + j] == needle[j]) j++;
+                if (j == needle.Length) return i;
+            }
+            return -1;
         }
 
         /// <summary>A program path inside a hidden file stream, like "C:\x\notes.txt:loader.exe".</summary>

@@ -1221,6 +1221,84 @@ namespace PCCheck.Tests
         }
     }
 
+    /// <summary>Ways cheats are disguised or launched so a checker misses them.</summary>
+    public class EvasionTests
+    {
+        readonly Matcher m = new Matcher(Repo.Signatures());
+
+        [Theory]
+        [InlineData("Sol\u0430ra.exe")]          // Cyrillic a
+        [InlineData("Pot\u0430ssium.exe")]
+        [InlineData("Sola\u200Bra.exe")]          // zero-width space
+        [InlineData("\uFF33\uFF4F\uFF4C\uFF41\uFF52\uFF41.exe")]   // full-width letters
+        public void Look_alike_names_still_match(string name)
+        {
+            Assert.NotNull(m.MatchName(System.Text.RegularExpressions.Regex.Unescape(name)));
+        }
+
+        [Fact]
+        public void Hidden_characters_are_spotted()
+        {
+            Assert.True(TraceParsers.HasHiddenCharacters("Sol\u0430ra.exe"));        // Cyrillic a in a Latin name
+            Assert.True(TraceParsers.HasHiddenCharacters("photo\u202Egnp.exe"));     // right-to-left override
+            Assert.False(TraceParsers.HasHiddenCharacters("Discord.exe"));
+            Assert.False(TraceParsers.HasHiddenCharacters("\u041F\u0440\u0438\u0432\u0435\u0442.exe"));   // a fully Cyrillic name is just a Russian name
+        }
+
+        [Theory]
+        [InlineData(@"C:\Users\a\Downloads\cat.png", true)]
+        [InlineData(@"C:\Users\a\Desktop\notes.txt", true)]
+        [InlineData(@"C:\Users\a\AppData\Local\Temp\is-ABC.tmp", false)]
+        [InlineData(@"C:\Program Files\Discord\Discord.exe", false)]
+        [InlineData(@"C:\x\notes.txt:loader.exe", false)]
+        public void Programs_disguised_as_other_files(string path, bool disguised)
+        {
+            Assert.Equal(disguised, TraceParsers.IsDisguisedProgramPath(path));
+        }
+
+        [Fact]
+        public void Letterless_drives_and_loader_drivers()
+        {
+            Assert.True(TraceParsers.IsLetterlessVolumePath(@"\Device\HarddiskVolume7\x\loader.exe"));
+            Assert.False(TraceParsers.IsLetterlessVolumePath(@"C:\x\loader.exe"));
+            Assert.True(TraceParsers.IsLoaderDriver(@"C:\Users\a\AppData\Local\Temp\iqvw64e.sys"));
+            Assert.False(TraceParsers.IsLoaderDriver(@"C:\Windows\System32\drivers\nvlddmkm.sys"));
+        }
+
+        [Fact]
+        public void Overlays_are_not_injections()
+        {
+            Assert.True(TraceParsers.IsKnownOverlayModule(@"C:\Users\a\AppData\Local\Discord\app-1.0\modules\discord_hook\DiscordHook64.dll"));
+            Assert.True(TraceParsers.IsKnownOverlayModule(@"C:\ProgramData\obs-studio-hook\graphics-hook64.dll"));
+            Assert.False(TraceParsers.IsKnownOverlayModule(@"C:\Users\a\AppData\Local\Temp\x.dll"));
+        }
+
+        [Fact]
+        public void Cheat_login_library_is_found_in_program_bytes()
+        {
+            var bytes = System.Text.Encoding.ASCII.GetBytes("....MZ....//" + Parsers.Rot13("xrlnhgu.jva") + "/api/1.2/....");
+            Assert.True(TraceParsers.HasCheatAuthLibrary(bytes));
+            Assert.False(TraceParsers.HasCheatAuthLibrary(System.Text.Encoding.ASCII.GetBytes("just a normal program")));
+        }
+
+        [Fact]
+        public void This_app_is_never_matched_as_the_Lucid_executor()
+        {
+            Assert.Null(m.MatchName("Lucid.exe"));
+            Assert.Null(m.MatchName("LUCID.EXE-1A2B3C4D.pf"));
+            Assert.NotNull(m.MatchName("LucidExecutor.exe"));
+        }
+
+        [Theory]
+        [InlineData("Lynx.exe")]
+        [InlineData("AppleWare.exe")]
+        [InlineData("RoninExternal.exe")]
+        public void New_cheats_are_on_the_list(string name)
+        {
+            Assert.NotNull(m.MatchName(name));
+        }
+    }
+
     /// <summary>Ways to beat the check itself.</summary>
     public class AntiBypassTests
     {

@@ -24,6 +24,7 @@ namespace PCCheck.Engine
             if (CheckSelf()) found.Add("Lucid was tampered with");
             Tick("Checking Windows' activity records are switched on", 0.6);
             ScanRecordingSwitchedOff(found);
+            ScanRecordPolicies(found);
             return found.Count == 0 ? "Lucid and Windows' records are intact" : string.Join(", ", found);
         }
 

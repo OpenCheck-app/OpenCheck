@@ -136,6 +136,8 @@ namespace PCCheck.Engine
             try { CheckDisguisedPrograms(); } catch (Exception ex) { notes.Add("disguised programs: " + ex.Message); }
             try { CheckHiddenStreamRuns(); } catch (Exception ex) { notes.Add("hidden streams: " + ex.Message); }
             try { CheckLucidAfterScan(); } catch (Exception ex) { notes.Add("self check: " + ex.Message); }
+            try { CheckDisguisedRuns(); } catch (Exception ex) { notes.Add("disguised runs: " + ex.Message); }
+            try { CheckPrefetchRecordingNow(report.Started); } catch (Exception ex) { notes.Add("prefetch now: " + ex.Message); }
             report.Sessions = sessions.Take(40).ToList();
             report.PcId = Parsers.PcIdFromHardware(pciIds);
             // Only cheats and tampering ever reach the report, whatever any check above produced.
