@@ -50,6 +50,13 @@ code{font-family:var(--mono);font-size:12.5px}
 .stage .foot{display:flex;align-items:center;gap:8px;color:var(--faint);font-size:12.5px}
 .stage .foot i{width:6px;height:6px;border-radius:50%;background:var(--clean);box-shadow:0 0 8px var(--clean)}
 .ver{color:var(--faint);font:12px var(--mono)}
+.verbtn{margin-left:10px;border:0;background:none;padding:3px 6px;border-radius:6px;cursor:pointer}
+.verbtn:hover{background:var(--s2)}.verbtn:hover .ver{color:var(--ink)}
+.upd{border-radius:14px;background:#07080C;border:1px solid var(--line2);padding:16px 18px;font:13px/1.75 var(--mono);color:var(--muted)}
+.upd b{color:var(--ahi);font-weight:500}
+.upd .v{font:750 30px/1.15 var(--display);letter-spacing:-.02em;margin:4px 0;background:linear-gradient(90deg,#9CC2FF,#C4B5FD);-webkit-background-clip:text;background-clip:text;color:transparent}
+.upd .site{color:var(--ink);user-select:text}
+dialog .f{gap:10px}
 .iconbtn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;border:0;background:none;color:var(--faint);cursor:pointer;transition:background .15s,color .15s}
 .iconbtn:hover{background:var(--s2);color:var(--ink)}
 .stage .foot .iconbtn{margin-left:auto}
@@ -285,7 +292,7 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
       <p class="now" id="now" aria-live="polite">Starting</p>
       <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
     </div>
-    <div class="foot"><i></i>Read-only and offline<span class="ver" id="ver" style="margin-left:10px"></span>
+    <div class="foot"><i></i>Read-only and offline<button class="verbtn" id="verBtn" title="Updates"><span class="ver" id="ver"></span></button>
       <button class="iconbtn" data-help aria-label="How Lucid works" title="How Lucid works"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M7.9 7.9a2.2 2.2 0 1 1 3 2.1c-.6.2-.9.7-.9 1.2v.4M10 14v.1"/></svg></button>
     </div>
   </aside>
@@ -406,7 +413,21 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
     <p>A match is evidence, not proof. Staff make the final call.</p>
     <p><b style="color:var(--ink)">For staff:</b> run checks on a live screenshare with a fresh download. Read the report code on their screen and compare it with the pasted text.</p>
   </div>
-  <div class="f"><button class="btn primary" id="helpClose">Got it</button></div>
+  <div class="f"><button class="btn" id="helpUpdates">Updates</button><button class="btn primary" id="helpClose">Got it</button></div>
+</dialog>
+<dialog id="updates" aria-labelledby="updTitle">
+  <div class="b">
+    <h1 id="updTitle">Updates</h1>
+    <div class="upd">
+      <div><b>&gt;</b> lucid --version</div>
+      <div class="v" id="updVer"></div>
+      <div><b>&gt;</b> lucid --update</div>
+      <div>Lucid never goes online, so it can't check for updates itself.</div>
+      <div>The newest version is always on <span class="site">opencheck-app.github.io</span></div>
+    </div>
+    <p style="margin-top:14px">Open the website and compare its newest version with yours. If yours is lower, download Lucid again from there. Staff can check the download with certutil against the SHA-256 the website shows.</p>
+  </div>
+  <div class="f"><button class="btn" id="updClose">Close</button><button class="btn primary" id="copySite">Copy website link</button></div>
 </dialog>
 
 <script>
@@ -583,6 +604,12 @@ $("startBtn").addEventListener("click", () => {
 });
 document.querySelectorAll("[data-help]").forEach(b => b.addEventListener("click", () => $("help").showModal()));
 $("helpClose").addEventListener("click", () => $("help").close());
+function openUpdates(){ if ($("help").open) $("help").close(); $("updates").showModal(); }
+$("verBtn").addEventListener("click", openUpdates);
+$("helpUpdates").addEventListener("click", openUpdates);
+$("updClose").addEventListener("click", () => $("updates").close());
+$("updates").addEventListener("click", e => { if (e.target === $("updates")) $("updates").close(); });
+$("copySite").addEventListener("click", () => send({ type: "copySite" }));
 $("help").addEventListener("click", e => { if (e.target === $("help")) $("help").close(); });
 
 /* ---------- scan ---------- */
@@ -908,7 +935,8 @@ document.addEventListener("contextmenu", e => { if (!e.target.closest("input, dd
 
 function onMessage(m){
   switch (m.type){
-    case "version": $("ver").textContent = "v" + m.version; break;
+    case "version": $("ver").textContent = "v" + m.version; $("updVer").textContent = "Lucid " + m.version; break;
+    case "copiedSite": toast("Copied the website link. Paste it in your browser."); break;
     case "progress": if (view === "scan") onProgress(m); break;
     case "done": onDone(m.report); break;
     case "failed":
@@ -929,6 +957,7 @@ const Demo = {
     if (m.type === "copy") onMessage({ type: "copied" });
     if (m.type === "save") onMessage({ type: "saved", path: "Lucid - builderman - 2026-12-04 1200.txt" });
     if (m.type === "copyPlace") onMessage({ type: "copiedPlace" });
+    if (m.type === "copySite") onMessage({ type: "copiedSite" });
   },
   run(){
     let i = 0;
