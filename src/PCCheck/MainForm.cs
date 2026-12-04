@@ -61,6 +61,12 @@ namespace PCCheck
         {
             try
             {
+                // Ignore outside settings that change how WebView2 starts (extra browser switches would let another
+                // program attach to the page and change what it shows). An empty value also blocks the registry versions.
+                foreach (var name in new[] { "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER",
+                                             "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", "WEBVIEW2_USER_DATA_FOLDER" })
+                    SetEnvironmentVariableW(name, "");
+                SetEnvironmentVariableW("WEBVIEW2_RELEASE_CHANNEL_PREFERENCE", "0");
                 WebViewLoader.Prepare();   // Microsoft's loader, built into Lucid.exe so it ships as one file
                 var env = await CoreWebView2Environment.CreateAsync(null, webDataDir);
                 await web.EnsureCoreWebView2Async(env);
@@ -280,5 +286,8 @@ namespace PCCheck
             web.Dispose();
             base.OnFormClosed(e);
         }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool SetEnvironmentVariableW(string name, string value);
     }
 }
