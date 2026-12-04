@@ -1,62 +1,63 @@
-# OpenCheck threat model
+# Lucid threat model
 
-OpenCheck is open source, so assume cheaters can read every rule. That's fine: the checks rely on records Windows keeps by itself, which are hard to erase without leaving a bigger trace. Every bypass below is listed with the trace it leaves and what catches it. A row marked **Process** is covered by how staff run the check (see [STAFF-GUIDE.md](STAFF-GUIDE.md)), because no software running on the player's PC can fully cover it.
+Lucid is open source, so assume cheaters can read every rule. That's fine: the checks rely on records Windows keeps by itself, and erasing them leaves a bigger trace than the cheat did. Every known bypass is listed with the trace it leaves and what catches it. **Process** means it's covered by how staff run the check (see [STAFF-GUIDE.md](STAFF-GUIDE.md)), because no software on the player's PC can fully cover it.
 
-Coverage: **Strong** = caught in normal cases · **Partial** = caught often, or flagged for review · **Process** = staff procedure · **None** = out of reach for a PC check.
+Coverage: **Strong** = caught in normal cases. **Partial** = caught often, or flagged for review. **Process** = staff procedure. **None** = out of reach for a PC check.
 
 ## Hiding the cheat
 
-| Bypass | Trace it leaves | Caught by | Coverage |
-|---|---|---|---|
-| Delete the cheat before the check | Drive change log (USN), Recycle Bin, Prefetch, BAM, compatibility cache (ShimCache), the program launch log (PCA), Windows Defender's own log, crash reports | Deleted files, Programs that ran | Strong |
-| Rename the cheat | Same file fingerprint; executor folders (workspace, autoexec); the file set it keeps together (e.g. Matrix's `mcache.dat` + `_license.dat`); scripts with executor-only functions; the website it was downloaded from | Fingerprints, folder and file-set layouts, script contents, download source | Strong |
-| Brand-new or private cheat not on any list | Program run from Downloads/Desktop/Temp during a Roblox game, then deleted; Windows-named program in a personal folder; Roblox anti-cheat kick (error 268); download from a cheat or key-system site | Behavior checks | Partial |
-| Rename it after a Windows program (`svchost.exe` in Downloads) | BAM records the real path | Disguised program check | Strong |
-| Encrypted cheat that only exists in memory (like Matrix's `version.dat`) | The loader still runs from disk; its files sit together | Loader name and fingerprint, file set, Programs that ran | Strong |
-| Run a cheat from PowerShell with `irm site \| iex` (nothing saved to disk) | The command in PowerShell history or the Run box; Windows' PowerShell logs (400/800 command lines, 4104 script text) | PowerShell cheats | Strong when the site is known, otherwise flagged to ask |
-| A packed loader with a harmless name (Matcha's `loader.exe`) | Ran from a personal folder; file is packed, unsigned, draws an overlay and goes online; exact fingerprint | Program file check, fingerprints | Strong |
-| Run it from a USB stick or external drive | Windows device log (USB plugged in), BAM path on a drive that's not connected now | USB history, programs run from USB | Partial |
-| Run it from a RAM disk | RAM disk software installed | RAM disk tool | Partial |
-| Run it inside Sandboxie or another sandbox | Sandbox software, `C:\Sandbox` box folder (cheat files are scanned inside it) | Sandbox and freeze tools | Strong |
-| Deep Freeze / Shadow Defender wipe every change at reboot | Freeze software installed | Sandbox and freeze tools | Strong |
-| Use another Windows account on the same PC | Every account's folders and BAM records are read | All checks cover every profile | Strong |
+| Bypass | Trace it leaves | Coverage |
+|---|---|---|
+| Delete the cheat before the check | Drive change log (USN), Recycle Bin, Prefetch, BAM, ShimCache, PCA launch log, Defender's log, crash reports | Strong |
+| Rename the cheat | Same fingerprint; executor folders; file sets; executor-only script functions; download source | Strong |
+| Brand-new or private cheat | Unsigned packed program run from a personal folder during a game, then deleted; Roblox anti-cheat kick | Partial |
+| Name it after a Windows program | BAM records the real path | Strong |
+| Run it from PowerShell (`irm site \| iex`) | PowerShell history and logs | Strong for known sites, otherwise flagged to ask |
+| Hide it in a file stream (`notes.txt:loader.exe`) | BAM records the stream path | Strong |
+| Run it from a USB stick, virtual disk or RAM disk | BAM path on a drive that isn't connected now | Partial |
+| Use another Windows account | Every account is read | Strong |
 
-## Wiping the records
+## Wiping or switching off the records
 
-| Bypass | Trace it leaves | Caught by | Coverage |
-|---|---|---|---|
-| Clear event logs | Event 1102/104 (log cleared), suspiciously short logs | Logs, resets and firewall | Strong |
-| Delete the drive change log (`fsutil usn deletejournal`) | Change log created after Windows was installed | Deleted files | Strong |
-| Wipe Prefetch, or turn it off | Bulk Prefetch deletions in the change log; Prefetch setting = 0 | Deleted files, Programs that ran | Strong |
-| Delete Roblox's logs | Roblox ran (Prefetch) but no log covers that time; bulk log deletions | Roblox game history | Strong |
-| Clean recent-file history (CCleaner, BleachBit, PrivaZer) | Bulk jump-list deletions; cleaner installed or run; the cheat is still in the PCA launch log and Defender's log, which cleaners don't touch | Trace cleaners, Programs that ran | Strong |
-| Wipe records by hand with commands (`fsutil usn deletejournal`, `wevtutil cl`, deleting Prefetch, BAM or UserAssist) | The commands stay in PowerShell history | Cleanup commands typed | Partial |
-| Injected cheat DLL with no name we know | If Roblox ever crashed with it loaded, Windows' crash report lists it | Roblox crash reports | Partial |
-| External cheat that loads a kernel driver (kdmapper and similar) | Service install event 7045 with a driver in Temp or Downloads, even after it's deleted | Installed drivers | Strong |
-| Change the PC clock | Event 4616 (time changed) | Logs | Strong |
-| Reset or reinstall Windows | Install date, "Source OS" record, new account | PC resets | Strong (it shows the reset; what was there before is gone) |
-| Turn off Windows Security or add exclusions | Defender events 5001/5007, exclusions in the registry | Windows Security history | Strong |
+| Bypass | Trace it leaves | Coverage |
+|---|---|---|
+| Clear event logs | Log-cleared events, short logs | Strong |
+| Delete the drive change log | Change log newer than Windows | Strong |
+| Delete Amcache, the PCA log, PowerShell history, SRUM or event log files | Their deletion is in the drive change log | Strong |
+| Wipe Prefetch or Roblox logs | Bulk deletions; Roblox ran with no log covering it | Strong |
+| Wipe UserAssist | An account used for weeks with almost no program history | Partial |
+| Switch off BAM, event logging, SysMain, PCA or app-launch tracking before cheating | The service or setting is off | Strong (shown for review, since some tweak guides do it too) |
+| Change the PC clock | Time-changed event | Strong |
+| Turn off Windows Security or add exclusions | Defender events, exclusions | Strong |
+| Reset Windows | Install date, new account | Strong (shows the reset; what was there before is gone) |
 
-## Faking the check
+## Beating the check itself
 
-| Bypass | Trace it leaves | Caught by | Coverage |
-|---|---|---|---|
-| Paste an edited or old report | Report text can't prove itself (anyone can edit text) | Staff watch it run live | Process |
-| Run a modified OpenCheck that hides findings | The fingerprint changes. A modified build can also lie about its own fingerprint, so it has to be checked from outside | Fresh download from the website during a screenshare; the build attestation; code signing once added (Properties → Digital Signatures) | Process |
-| Run the check on a different PC | Different PC ID; different Windows name | PC ID on every report | Strong if staff note PC IDs |
-| Run the check in a virtual machine | VM hardware, MAC address, drivers | VMs and emulators | Strong |
-| Change hardware serials with a spoofer | Spoofer software installed. The PC ID uses hardware **models**, not serials, so it doesn't change | HWID spoofer, PC ID | Strong |
-| Cheat only between checks | Nothing, if the PC is spotless at check time | Random or repeat checks, VOD review | Process |
+| Bypass | Trace it leaves | Coverage |
+|---|---|---|
+| Modified Lucid that hides findings | Different SHA-256. A modified build can lie about its own fingerprint, so staff check it with `certutil` from outside | Process |
+| Inject code into Lucid to hide results | Unknown module loaded into Lucid's process (checked before and after the scan) | Strong for normal injection |
+| Run Lucid inside a sandbox | Sandbox DLL in Lucid's process | Strong |
+| Attach a debugger | Debugger attached | Strong |
+| Run the check in a VM | VM hardware and drivers | Strong |
+| Cheat on a second Windows install, check on the clean one | Another drive with its own Windows | Strong for installs on visible drives |
+| Run the check on a different PC | Different PC ID | Strong if staff note PC IDs |
+| Edit the report text | The report code no longer matches the one on screen | Strong if staff read the code live |
+| Paste an old report | Wrong session code | Process |
+| Kernel-level rootkit that hides files from all of Windows | Usually its driver load (service install event) | Partial |
+| Cheat only between checks | Nothing, if the PC is spotless | Process (random rechecks, VODs) |
 
 ## Out of reach for any PC check
 
-| Bypass | Why | What to use instead |
-|---|---|---|
-| Cheat on a second PC (colorbot through a capture card, DMA with custom firmware) | Nothing runs on the checked PC | VOD review, a short video of the desk and the back of the PC |
-| A perfect custom-firmware DMA card | It copies a real device exactly | VOD review; OpenCheck still flags cheap DMA cards, driverless PCIe devices and recent PCIe installs |
+| Bypass | What to use instead |
+|---|---|
+| Cheat on a second PC (capture card colorbot) | VOD review, a video of the desk and the back of the PC |
+| Custom-firmware DMA card that copies a real device | VOD review. Lucid still flags common DMA cards and driverless PCIe devices |
+
+## About the rumoured bypass
+A bypass is said to exist but hasn't been shown. Whatever it is, it has to do one of the things above: hide the cheat, wipe or stop the records, or fool the checker. Each leaves a trace listed here. If one gets through, add a regression test for what it actually leaves on a PC.
 
 ## Keeping this current
-
-- Every missed cheat gets a regression test in `tests/PCCheck.Tests/ParserTests.cs`, using what that cheat actually leaves on a PC (like `MatrixRegressionTests`).
-- Rules live in `signatures.json`. Names are the weakest signal, so prefer fingerprints, file sets, folder layouts and behavior.
+- Every missed cheat or bypass gets a regression test in `tests/PCCheck.Tests`.
+- Names are the weakest signal. Prefer fingerprints, file sets, folder layouts and behaviour.
 - Every build is scanned with Microsoft Defender before release, and the safety tests must pass.

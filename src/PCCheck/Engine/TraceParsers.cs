@@ -475,8 +475,11 @@ namespace PCCheck.Engine
             if (n == "pcaapplaunchdic.txt" || n == "pcageneraldb0.txt" || n == "pcageneraldb1.txt") return "Program launch log (PCA)";
             if (n == "consolehost_history.txt") return "PowerShell history";
             if (n == "srudb.dat") return "App usage database (SRUM)";
-            if (n == "security.evtx" || n == "system.evtx" || n == "application.evtx" || n == "microsoft-windows-powershell%4operational.evtx" ||
-                n == "windows powershell.evtx" || n == "microsoft-windows-windows defender%4operational.evtx") return "Event log file";
+            if (n == "security.evtx" || n == "system.evtx" || n == "application.evtx" ||
+                n == "microsoft-windows-windows defender%4operational.evtx") return "Event log file";
+            // The two PowerShell logs, compared case-insensitively against their real names.
+            if (string.Equals(fileName, "Microsoft-Windows-PowerShell%4Operational.evtx", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileName, "Windows PowerShell.evtx", StringComparison.OrdinalIgnoreCase)) return "Event log file";
             return null;
         }
 

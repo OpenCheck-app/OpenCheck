@@ -903,6 +903,22 @@
       "folders": []
     },
     {
+      "name": "FastFlag injector",
+      "category": "FastFlag injector",
+      "severity": "high",
+      "match": [
+        "fflaginjector",
+        "fflagsinjector",
+        "fastflaginjector",
+        "fflaginject",
+        "fflagloader",
+        "fflagexecutor"
+      ],
+      "strict": false,
+      "folders": [],
+      "note": "Writes FastFlags into Roblox while it's running, which gets around Roblox's FastFlag allowlist. That's memory editing, the same thing executors do."
+    },
+    {
       "name": "Generic injector",
       "category": "Cheat tool",
       "severity": "medium",
@@ -1103,22 +1119,6 @@
       ],
       "strict": false,
       "folders": []
-    },
-    {
-      "name": "FastFlag injector",
-      "category": "FastFlag injector",
-      "severity": "high",
-      "match": [
-        "fflaginjector",
-        "fflagsinjector",
-        "fastflaginjector",
-        "fflaginject",
-        "fflagloader",
-        "fflagexecutor"
-      ],
-      "strict": false,
-      "folders": [],
-      "note": "Writes FastFlags into Roblox while it's running, which gets around Roblox's FastFlag allowlist. That's memory editing, the same thing executors do."
     },
     {
       "name": "Generic cheat loader name",
