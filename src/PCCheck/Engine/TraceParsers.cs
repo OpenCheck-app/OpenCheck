@@ -441,6 +441,44 @@ namespace PCCheck.Engine
         /// Windows Defender's platform folder, the Edge WebView2 runtime, and Lucid's own folder. Anything else
         /// (Downloads, Temp, AppData, another drive) was put there by a program the user ran.
         /// </summary>
+        static readonly Regex WindowsFolderPath = new Regex(@"^(?:[a-z]:|\\volume\{[^}]*\}|\\device\\harddiskvolume\d+)\\windows\\", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // Helper programs that run in the background for an app or for Windows, and that nobody opens themselves.
+        static readonly Regex BackgroundName = new Regex(
+            @"(update|updater|setup|install|uninst|unins\d|crashpad|crash_?handler|crashreport|errorreport|reporter|helper|elevat|broker|service|svc|host$|daemon|agent|telemetry|squirrel|maintenance|bootstrapper|redist|ngen|msiexec|conhost|dllhost|rundll|wermgr|backgroundtask|webview|cefsharp|renderer|notifier|tray|watchdog|monitor$|launcherpatcher|patcher)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        static readonly Regex InstallerName = new Regex(@"(^|[ _.-])(setup|install|installer|uninst|unins\d+|redist|vc_redist)|^\{?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\}?$|setup$|installer$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        static readonly string[] BackgroundFolders =
+        {
+            @"\windowsapps\", @"\driverstore\", @"\common files\", @"\windows defender\", @"\windows kits\", @"\microsoft\edgewebview\",
+            @"\microsoft\edgeupdate\", @"\nvidia corporation\", @"\nvidia\", @"\amd\", @"\ati technologies\", @"\intel\", @"\realtek\",
+            @"\microsoft.net\", @"\dotnet\", @"\package cache\", @"\installer\", @"\microsoft\onedrive\", @"\google\update\",
+            @"\microsoft visual studio\installer\", @"\$windows.~", @"\programdata\microsoft\"
+        };
+
+        /// <summary>
+        /// True for programs that run in the background (Windows itself, drivers, updaters, installers, helper
+        /// processes) rather than ones a person opens. The task viewer hides these unless asked, so the list shows what
+        /// was actually used. Anything run from a personal folder (Downloads, Desktop, Documents, Temp) is never hidden,
+        /// because cheats are often renamed to look like a helper and run from there.
+        /// </summary>
+        public static bool IsBackgroundProgram(string pathOrName)
+        {
+            if (string.IsNullOrWhiteSpace(pathOrName)) return false;
+            string p = pathOrName.Trim().ToLowerInvariant();
+            string name = p.Substring(p.LastIndexOf('\\') + 1);
+            if (name.EndsWith(".exe")) name = name.Substring(0, name.Length - 4);
+            if (p.Contains(@"\downloads\") || p.Contains(@"\desktop\") || p.Contains(@"\documents\") || p.Contains(@"\appdata\local\temp\"))
+                return InstallerName.IsMatch(name);   // only installers are hidden there; anything else run from these folders always shows
+            if (WindowsFolderPath.IsMatch(p)) return true;
+            if (BackgroundFolders.Any(f => p.Contains(f))) return true;
+            if (name == "lucid") return true;   // this check itself
+            return BackgroundName.IsMatch(name);
+        }
+
         public static bool IsTrustedModulePath(string path, string appDir, string windowsDir)
         {
             if (string.IsNullOrEmpty(path)) return true;

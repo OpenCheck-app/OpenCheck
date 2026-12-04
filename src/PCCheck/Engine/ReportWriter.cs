@@ -321,6 +321,7 @@ namespace PCCheck.Engine
                         { "deletedAt", a.DeletedAt.HasValue ? a.DeletedAt.Value.ToString("o", CultureInfo.InvariantCulture) : null },
                         { "running", a.Running },
                         { "cheat", a.OnCheatList },
+                        { "background", a.Background },
                         { "sources", a.Sources.ToArray() }
                     }).ToArray() }
             };

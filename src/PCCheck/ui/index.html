@@ -231,6 +231,7 @@ dialog .f{gap:10px}
 .chip.del{color:var(--flag);border-color:var(--flag-line);background:var(--flag-bg)}
 .chip.run{color:var(--clean);border-color:var(--clean-line);background:var(--clean-bg)}
 .chip.list{color:#fff;border-color:transparent;background:var(--flag)}
+.chip.warn{color:var(--review);border-color:var(--review-line);background:var(--review-bg)}
 .when{color:var(--faint);font-size:12.5px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;min-width:88px}
 .chev{color:var(--faint);transition:transform .25s var(--ease)}
 .row.open .chev{transform:rotate(90deg);color:var(--ink)}
@@ -247,7 +248,7 @@ dialog .f{gap:10px}
 .emptyrow{padding:28px 24px;color:var(--muted)}
 .emptyrow b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
 
-.act .tablehead,.act .arow{display:grid;grid-template-columns:minmax(0,1fr) 150px 70px 130px;gap:16px;align-items:center;padding:12px 20px}
+.act .tablehead,.act .arow{display:grid;grid-template-columns:minmax(0,1fr) 130px 60px 250px;gap:16px;align-items:center;padding:12px 20px}
 .act .tablehead{font-size:12px;font-weight:650;color:var(--faint);border-bottom:1px solid var(--line)}
 .act .arow{border-top:1px solid var(--line);font-size:13.5px}
 .act .arow:first-of-type{border-top:0}
@@ -356,7 +357,7 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
       <nav class="tabs views" id="viewTabs" aria-label="Results">
         <button type="button" data-tab="report" aria-pressed="true">Report</button>
         <button type="button" data-tab="games" aria-pressed="false">Roblox games<em id="gameCount"></em></button>
-        <button type="button" data-tab="activity" aria-pressed="false">Recent activity<em id="actCount"></em></button>
+        <button type="button" data-tab="activity" aria-pressed="false">Task viewer<em id="actCount"></em></button>
       </nav>
       <span class="grow"></span>
       <button class="iconbtn" data-help aria-label="How Lucid works" title="How Lucid works"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M7.9 7.9a2.2 2.2 0 1 1 3 2.1c-.6.2-.9.7-.9 1.2v.4M10 14v.1"/></svg></button>
@@ -406,14 +407,14 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
       </div>
       <div class="rep" id="actPage" hidden>
         <section class="act" id="actSec">
-          <div class="sechead"><h2>Recent activity</h2><span id="actSub"></span><span class="grow"></span>
+          <div class="sechead"><h2>Task viewer</h2><span id="actSub"></span><span class="grow"></span>
             <div class="tools">
               <div class="tabs" id="actTabs" role="group" aria-label="Show"></div>
               <div class="searchbox"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M13 13l4 4"/></svg><input class="search" id="actSearch" placeholder="Search programs" spellcheck="false" autocomplete="off" aria-label="Search programs"></div>
             </div>
           </div>
           <div class="card">
-            <div class="tablehead"><span>Program</span><span>Last activity</span><span style="text-align:right">Runs</span><span>Status</span></div>
+            <div class="tablehead"><span>Program</span><span id="actWhen">Last used</span><span style="text-align:right">Runs</span><span>Status</span></div>
             <div id="actRows"></div>
             <div class="note"><span class="privacy"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10 2.5l6 2.5v4.5c0 4-2.7 6.9-6 8-3.3-1.1-6-4-6-8V5z"/></svg>Shown on screen only. This list is never copied, saved or put in the report.</span><button class="btn" id="actMore" hidden>Show all</button></div>
           </div>
@@ -846,7 +847,7 @@ function facts(){ const dl = el("dl", "facts"); dl.add = (k, values, mono, warn)
 /* ---------- report ---------- */
 let report = null, groups = [], filter = "all", actFilter = "all", actAll = false;
 function onDone(r){
-  report = r; groups = groupFindings(r.findings || []); filter = "all"; actFilter = "all"; actAll = false; $("actSearch").value = "";
+  report = r; groups = groupFindings(r.findings || []); filter = "all"; actFilter = ""; actAll = false; $("actSearch").value = "";
   const kind = VERDICT[r.verdict] ? r.verdict : "clean";
   $("verdict").className = "card verdict " + kind;
   $("vBadge").innerHTML = I[kind];
@@ -876,7 +877,7 @@ function onDone(r){
   });
 
   renderKeys(); renderVerify(r); renderTimeline(r); renderTabs(); renderRows(); renderActivity();
-  $("actCount").textContent = String(act.length);
+  $("actCount").textContent = String(act.filter(a => !a.background).length);
   gameFilter = "all"; renderGames();
   setTab("report");
   show("report");
@@ -992,42 +993,66 @@ document.querySelectorAll("#viewTabs button").forEach(b => b.addEventListener("c
 function placeBtn(id){ const b = el("button", "cp", "Copy game link"); b.type = "button"; b.addEventListener("click", () => send({ type: "copyPlace", placeId: String(id) })); return b; }
 
 /* ---------- recent activity: like a task history, on screen only ---------- */
-const ACT_FILTERS = [["all", "All", () => true], ["deleted", "Deleted", a => a.deleted], ["running", "Running", a => a.running], ["cheat", "On cheat list", a => a.cheat]];
+/* Task viewer: what's running, what was used recently, and what was deleted. Background programs (Windows,
+   drivers, updaters, helpers) are hidden unless asked for, so the list shows what a person actually used. */
+const ACT_TABS = [
+  ["running", "Running", a => a.running, "Started"],
+  ["recent", "Recently used", a => !a.running && !a.deleted, "Last used"],
+  ["deleted", "Deleted", a => a.deleted && !a.running, "Deleted"]
+];
 function renderActivity(){
-  const act = report.activity || [];
-  $("actSub").textContent = "Programs that ran in the last " + (report.activityDays || 7) + " days, including deleted ones";
+  const all = report.activity || [];
+  const days = report.activityDays || 7;
+  const visible = all.filter(a => actAll || !a.background);
+  $("actSub").textContent = "Last " + days + " days" + (actAll ? ", including background programs" : "");
+  if (!ACT_TABS.some(t => t[0] === actFilter)) actFilter = visible.some(ACT_TABS[0][2]) ? "running" : "recent";
   const tabs = $("actTabs"); tabs.textContent = "";
-  for (const [key, label, test] of ACT_FILTERS){
-    const num = act.filter(test).length; if (key !== "all" && !num) continue;
-    const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-pressed", String(actFilter === key)); b.append(el("em", null, String(num)));
-    b.addEventListener("click", () => { actFilter = key; actAll = false; renderActivity(); });
+  for (const [key, label, test] of ACT_TABS){
+    const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-pressed", String(actFilter === key));
+    b.append(el("em", null, String(visible.filter(test).length)));
+    b.addEventListener("click", () => { actFilter = key; renderActivity(); });
     tabs.append(b);
   }
+  const tab = ACT_TABS.find(t => t[0] === actFilter);
+  $("actWhen").textContent = tab[3];
   const q = $("actSearch").value.trim().toLowerCase();
-  const test = ACT_FILTERS.find(f => f[0] === actFilter)[2];
-  const items = act.filter(a => test(a) && (!q || (a.name || "").toLowerCase().includes(q) || (a.path || "").toLowerCase().includes(q)));
+  const items = visible.filter(a => tab[2](a) && (!q || (a.name || "").toLowerCase().includes(q) || (a.path || "").toLowerCase().includes(q)))
+    .sort((x, y) => (y.cheat - x.cheat) || (personal(y) - personal(x)) || ((when(y, actFilter) || 0) - (when(x, actFilter) || 0)));
   const rows = $("actRows"); rows.textContent = "";
-  const shown = actAll ? items : items.slice(0, 60);
-  if (!shown.length){ rows.append(el("div", "emptyrow", act.length ? "No programs match." : "No program activity was recorded in the last " + (report.activityDays || 7) + " days. If this PC has been used, that's worth asking about.")); }
-  for (const a of shown){
+  if (!items.length){
+    const empty = q ? "No programs match." :
+      actFilter === "running" ? "Nothing besides Windows and background programs is running." :
+      actFilter === "deleted" ? "No programs were deleted in the last " + days + " days." :
+      (all.length ? "Only background programs ran." : "No program activity was recorded in the last " + days + " days. If this PC has been used, that's worth asking about.");
+    rows.append(el("div", "emptyrow", empty));
+  }
+  for (const a of items){
     const r = el("div", "arow" + (a.cheat ? " flagged" : ""));
     const nm = el("div"); nm.append(el("b", null, a.name)); if (a.path) nm.append(el("code", null, a.path));
-    const lr = date(a.lastRun), da = date(a.deletedAt);
-    const latest = da && (!lr || da > lr) ? da : lr;
-    const tm = el("span", "tm", latest ? fmt(latest) : "Unknown"); if (latest) tm.title = ago(latest);
+    const t = when(a, actFilter);
+    const tm = el("span", "tm", t ? ago(t) : actFilter === "running" ? "Now" : "Unknown"); if (t) tm.title = fmt(t);
     const st = el("span", "st");
-    if (a.cheat) st.append(el("span", "chip list", "Cheat list"));
-    if (a.running) st.append(el("span", "chip run", "Running"));
-    if (a.deleted) st.append(el("span", "chip del", da ? "Deleted " + ago(da) : "Deleted"));
-    if (!a.running && !a.deleted && !a.cheat) st.append(el("span", "chip", "Ran"));
+    if (a.cheat) st.append(el("span", "chip list", "On cheat list"));
+    if (personal(a)) st.append(el("span", "chip warn", "Personal folder"));
+    if (a.running && a.deleted) st.append(el("span", "chip del", "File deleted"));
+    if (actFilter === "deleted" && a.lastRun) st.append(el("span", "chip", "Last ran " + ago(date(a.lastRun))));
+    if (a.background) st.append(el("span", "chip", "Background"));
     r.title = (a.sources || []).join(", ");
     r.append(nm, tm, el("span", "rc", a.runCount ? String(a.runCount) : ""), st);
     rows.append(r);
   }
+  const hidden = all.filter(a => a.background).length;
   const more = $("actMore");
-  more.hidden = actAll || items.length <= 60;
-  more.textContent = "Show all " + items.length;
+  more.hidden = !hidden;
+  more.textContent = actAll ? "Hide background programs" : "Show " + hidden + " background programs";
 }
+function when(a, tab){
+  const lr = date(a.lastRun), da = date(a.deletedAt);
+  if (tab === "deleted") return da || lr;
+  return lr;
+}
+/* Run from Downloads, Desktop, Documents or Temp: where cheats are usually run from. */
+function personal(a){ return /\\(downloads|desktop|documents|appdata\\local\\temp)\\/i.test(a.path || "") ? 1 : 0; }
 /* ---------- recent Roblox games, and whether a cheat was running during each ---------- */
 let gameFilter = "all";
 function gameRows(){
@@ -1072,8 +1097,8 @@ function renderGames(){
   }
 }
 
-$("actSearch").addEventListener("input", () => { actAll = false; renderActivity(); });
-$("actMore").addEventListener("click", () => { actAll = true; renderActivity(); });
+$("actSearch").addEventListener("input", () => renderActivity());
+$("actMore").addEventListener("click", () => { actAll = !actAll; renderActivity(); });
 
 /* ---------- actions ---------- */
 let toastTimer = 0;
@@ -1125,7 +1150,11 @@ const Demo = {
     const activity = [
       { name: "Potassium.exe", path: "C:\\Program Files\\Epic Games\\OpXOyu\\Potassium.exe", lastRun: t(3.1), runCount: 7, deleted: true, deletedAt: t(2.9), running: false, cheat: true, sources: ["BAM", "Prefetch", "Drive change log (USN)"] },
       { name: "loader.exe", path: "~\\Downloads\\loader\\loader.exe", lastRun: t(30), runCount: 3, deleted: false, running: false, cheat: false, sources: ["BAM", "Prefetch"] },
-      { name: "setup_x64.exe", path: "~\\Downloads\\setup_x64.exe", lastRun: t(52), runCount: 1, deleted: true, deletedAt: t(51), running: false, cheat: false, sources: ["Prefetch", "Drive change log (USN)"] }
+      { name: "setup_x64.exe", path: "~\\Downloads\\setup_x64.exe", lastRun: t(52), runCount: 1, deleted: true, deletedAt: t(51), running: false, cheat: false, background: true, sources: ["Prefetch", "Drive change log (USN)"] },
+      { name: "svchost.exe", path: "C:\\Windows\\System32\\svchost.exe", lastRun: t(0.1), runCount: 0, deleted: false, running: true, cheat: false, background: true, sources: ["Running now"] },
+      { name: "steamwebhelper.exe", path: "C:\\Program Files (x86)\\Steam\\bin\\cef\\steamwebhelper.exe", lastRun: t(1), runCount: 40, deleted: false, running: true, cheat: false, background: true, sources: ["Running now"] },
+      { name: "Update.exe", path: "~\\AppData\\Local\\Discord\\Update.exe", lastRun: t(5), runCount: 9, deleted: false, running: false, cheat: false, background: true, sources: ["BAM"] },
+      { name: "x.exe", path: "~\\AppData\\Local\\Temp\\x.exe", lastRun: t(8), runCount: 1, deleted: true, deletedAt: t(7.5), running: false, cheat: false, sources: ["BAM", "Drive change log (USN)"] }
     ].concat(progs.map((n, i) => ({ name: n, path: "C:\\Program Files\\" + n.replace(".exe", "") + "\\" + n, lastRun: t(i * 6 + 0.2), runCount: 3 + i * 2, deleted: false, running: i < 4, cheat: false, sources: ["BAM", "Prefetch"] })));
     return { verdict: "flag", who: $("who").value.trim() || "builderman", pcId: "7F3A-91C2-0B5E", sessionCode: $("code").value.trim() || "K7Q2XM", reportCode: "4C1E-9A07",
       appVersion: "2.0.0", appSha256: "0dcae81ee26f66b87fdbd522fc0b4384470d87b2652b9005a8171bc17b0c4a31", finished: new Date().toISOString(), seconds: 96, admin: true,
