@@ -153,6 +153,15 @@ namespace PCCheck
                         catch (Exception ex) { PostError("Couldn't copy: " + ex.Message); }
                     }
                     break;
+                case "copySite":
+                    // Lucid never goes online. It only copies the website's address so the player can check for a newer version in their browser.
+                    try
+                    {
+                        Clipboard.SetText("https://opencheck-app.github.io/#update");
+                        Post(new Dictionary<string, object> { { "type", "copiedSite" } });
+                    }
+                    catch (Exception ex) { PostError("Couldn't copy: " + ex.Message); }
+                    break;
                 case "close":
                     Close();
                     break;
