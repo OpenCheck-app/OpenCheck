@@ -491,7 +491,10 @@ namespace PCCheck.Engine
         {
             if (string.IsNullOrEmpty(name)) return false;
             bool latin = false, lookalike = false;
-            foreach (char c in name)
+            int dot = name.LastIndexOf('.');
+            string stem = dot > 0 ? name.Substring(0, dot) : name;   // ".exe" itself is Latin, so judge the name without it
+            foreach (char c in name) if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) return true;
+            foreach (char c in stem)
             {
                 if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) return true;
                 if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) latin = true;
