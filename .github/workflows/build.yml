@@ -61,7 +61,7 @@ jobs:
           foreach ($r in "index.html", "signatures.json") {
             if (-not ($asm.GetManifestResourceNames() -contains $r)) { Write-Error "Missing resource $r in Lucid.exe"; exit 1 }
           }
-          $extra = $asm.GetManifestResourceNames() | Where-Object { $_ -notin @("index.html", "signatures.json") -and $_ -notlike "*.resources" }
+          $extra = $asm.GetManifestResourceNames() | Where-Object { $_ -notin @("index.html", "signatures.json", "ILRepack.List") -and $_ -notlike "*.resources" }
           if ($extra) { Write-Error "Unexpected resources in Lucid.exe: $extra"; exit 1 }
           "Lucid.exe holds everything it needs, and nothing else."
 
