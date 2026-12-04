@@ -36,7 +36,6 @@ namespace PCCheck
 
         public MainForm()
         {
-            bool dark = WindowsUsesDarkMode();
             Text = "Lucid";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
@@ -44,7 +43,7 @@ namespace PCCheck
             AutoScaleDimensions = new SizeF(96F, 96F);
             ClientSize = new Size(1080, 760);
             MinimumSize = new Size(900, 640);
-            BackColor = dark ? Color.FromArgb(0x08, 0x08, 0x0A) : Color.FromArgb(0xF2, 0xF2, 0xF4);
+            BackColor = Color.FromArgb(0x05, 0x06, 0x08);   // the UI is always black
 
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(web);
@@ -54,7 +53,7 @@ namespace PCCheck
             progressTimer.Tick += (s, e) => FlushProgress();
 
             Load += async (s, e) => await InitializeWebViewAsync();
-            HandleCreated += (s, e) => SetTitleBarDark(dark);
+            HandleCreated += (s, e) => SetTitleBarDark(true);
             FormClosing += (s, e) => { if (scanner != null) scanner.Cancel(); };
         }
 
@@ -253,18 +252,6 @@ namespace PCCheck
             catch { return null; }
         }
 
-        static bool WindowsUsesDarkMode()
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
-                {
-                    object v = k == null ? null : k.GetValue("AppsUseLightTheme");
-                    return v is int && (int)v == 0;
-                }
-            }
-            catch { return false; }
-        }
 
         void SetTitleBarDark(bool dark)
         {
