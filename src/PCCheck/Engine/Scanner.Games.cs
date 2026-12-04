@@ -20,7 +20,8 @@ namespace PCCheck.Engine
             var files = new List<FileInfo>();
             foreach (var p in profiles)
             {
-                foreach (var dir in new[] { @"AppData\Local\Roblox\logs", @"AppData\Local\Roblox\logs\archive" })
+                // the normal Roblox app, plus the Microsoft Store version, which keeps its logs in its own folder
+                foreach (var dir in new[] { @"AppData\Local\Roblox\logs", @"AppData\Local\Roblox\logs\archive", @"AppData\Local\Packages\ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr\LocalState\logs" })
                 {
                     try
                     {
