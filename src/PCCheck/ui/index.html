@@ -261,7 +261,13 @@ dialog .f{gap:10px}
 .act .note{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--faint)}
 .act .note button{margin-left:auto}
 .privacy{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
-.tabs.views{margin-left:18px}
+.tabs.views{margin-left:18px;flex:none}
+.tabs button{white-space:nowrap}
+@media (max-width:1100px){.topbar .lockup{display:none}.tabs.views{margin-left:0}}
+.games .tablehead,.games .arow{grid-template-columns:minmax(0,1fr) 160px 90px minmax(0,1.2fr)}
+.games .arow .st{gap:6px}
+.games .arow b .cp{font-weight:500}
+.games .arow small{display:block;color:var(--faint);font-size:12px}
 .tabs.views button{padding:8px 16px;font-size:13.5px}
 #actPage .sechead{flex-wrap:wrap}
 
@@ -350,6 +356,7 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
       <canvas class="lockup" id="lock2" role="img" aria-label="Lucid"></canvas>
       <nav class="tabs views" id="viewTabs" aria-label="Results">
         <button type="button" data-tab="report" aria-pressed="true">Report</button>
+        <button type="button" data-tab="games" aria-pressed="false">Roblox games<em id="gameCount"></em></button>
         <button type="button" data-tab="activity" aria-pressed="false">Recent activity<em id="actCount"></em></button>
       </nav>
       <span class="grow"></span>
@@ -384,6 +391,18 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
         <section id="evSec">
           <div class="sechead"><h2>All evidence</h2><span class="grow"></span><div class="tools"><div class="tabs" id="tabs" role="group" aria-label="Show"></div></div></div>
           <div class="card rows" id="rows"></div>
+        </section>
+      </div>
+      <div class="rep" id="gamesPage" hidden>
+        <section class="act games">
+          <div class="sechead"><h2>Recent Roblox games</h2><span>From Roblox's own logs, newest first</span><span class="grow"></span>
+            <div class="tools"><div class="tabs" id="gameTabs" role="group" aria-label="Show"></div></div>
+          </div>
+          <div class="card">
+            <div class="tablehead"><span>Game</span><span>Joined</span><span>Played</span><span>During this game</span></div>
+            <div id="gameRows"></div>
+            <div class="note"><span class="privacy">Only the game's place ID and the join and leave times are read. Copy a link to open the game page in your browser.</span></div>
+          </div>
         </section>
       </div>
       <div class="rep" id="actPage" hidden>
@@ -772,6 +791,7 @@ function onDone(r){
 
   renderKeys(); renderVerify(r); renderTimeline(r); renderTabs(); renderRows(); renderActivity();
   $("actCount").textContent = String(act.length);
+  gameFilter = "all"; renderGames();
   setTab("report");
   show("report");
 }
@@ -879,7 +899,7 @@ function openRow(idx){
 }
 function setTab(t){
   document.querySelectorAll("#viewTabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === t)));
-  $("repPage").hidden = t !== "report"; $("actPage").hidden = t !== "activity";
+  $("repPage").hidden = t !== "report"; $("actPage").hidden = t !== "activity"; $("gamesPage").hidden = t !== "games";
   $("p-report").scrollTop = 0;
 }
 document.querySelectorAll("#viewTabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -922,6 +942,50 @@ function renderActivity(){
   more.hidden = actAll || items.length <= 60;
   more.textContent = "Show all " + items.length;
 }
+/* ---------- recent Roblox games, and whether a cheat was running during each ---------- */
+let gameFilter = "all";
+function gameRows(){
+  const cheats = groups.filter(g => g.group === "cheat");
+  return (report.games || []).map(s => {
+    const start = date(s.start), end = date(s.end) || (s.open ? new Date(report.finished) : null);
+    const during = [];
+    for (const g of cheats){
+      const linked = g.games.has(String(s.placeId));
+      const ran = start && [...g.times].map(date).some(d => d && d >= new Date(+start - 5 * 6e4) && d <= (end || new Date(+start + 3 * 36e5)));
+      if (linked || ran) during.push(g.name);
+    }
+    return { s, start, end, during, kicked: !!s.kick, anticheat: s.kick === "268" };
+  }).sort((a, b) => (b.start || 0) - (a.start || 0));
+}
+const GAME_FILTERS = [["all", "All", () => true], ["cheat", "Cheat running", x => x.during.length > 0], ["kick", "Kicked", x => x.kicked]];
+function renderGames(){
+  const rows = gameRows();
+  $("gameCount").textContent = String(rows.length);
+  const tabs = $("gameTabs"); tabs.textContent = "";
+  for (const [key, label, test] of GAME_FILTERS){
+    const n = rows.filter(test).length; if (key !== "all" && !n) continue;
+    const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-pressed", String(gameFilter === key)); b.append(el("em", null, String(n)));
+    b.addEventListener("click", () => { gameFilter = key; renderGames(); });
+    tabs.append(b);
+  }
+  const box = $("gameRows"); box.textContent = "";
+  const test = GAME_FILTERS.find(f => f[0] === gameFilter)[2];
+  const shown = rows.filter(test);
+  if (!shown.length){ box.append(el("div", "emptyrow", rows.length ? "No games match." : "No Roblox games were found in Roblox's logs. If they play Roblox on this PC, the logs may have been deleted, which is worth asking about.")); return; }
+  for (const x of shown){
+    const r = el("div", "arow" + (x.during.length || x.anticheat ? " flagged" : ""));
+    const g = el("div"); const nm = el("b", null, "Place " + x.s.placeId); nm.append(placeBtn(x.s.placeId)); g.append(nm);
+    const mins = x.start && x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : null;
+    const st = el("span", "st");
+    if (x.during.length) st.append(el("span", "chip del", "Cheat running: " + x.during.slice(0, 3).join(", ")));
+    if (x.anticheat) st.append(el("span", "chip list", "Kicked by Roblox anti-cheat (268)"));
+    else if (x.kicked) st.append(el("span", "chip del", "Kicked: " + String(x.s.kick).slice(0, 60)));
+    if (!x.during.length && !x.kicked) st.append(el("span", "chip", "Nothing found"));
+    r.append(g, el("span", "tm", x.start ? fmt(x.start) : "Unknown"), el("span", "tm", mins ? (mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min") : (x.s.open ? "Still open" : "")), st);
+    box.append(r);
+  }
+}
+
 $("actSearch").addEventListener("input", () => { actAll = false; renderActivity(); });
 $("actMore").addEventListener("click", () => { actAll = true; renderActivity(); });
 
@@ -980,6 +1044,13 @@ const Demo = {
     return { verdict: "flag", who: $("who").value.trim() || "builderman", pcId: "7F3A-91C2-0B5E", sessionCode: $("code").value.trim() || "K7Q2XM", reportCode: "4C1E-9A07",
       appVersion: "2.0.0", appSha256: "0dcae81ee26f66b87fdbd522fc0b4384470d87b2652b9005a8171bc17b0c4a31", finished: new Date().toISOString(), seconds: 96, admin: true,
       activityDays: 7, activity,
+      games: [
+        { placeId: "920587237", start: t(3.4), end: t(2.95), open: false, kick: "268" },
+        { placeId: "2753915549", start: t(27.3), end: t(26.1), open: false, kick: null },
+        { placeId: "606849621", start: t(50.2), end: t(49.0), open: false, kick: null },
+        { placeId: "4924922222", start: t(75), end: t(74.2), open: false, kick: null },
+        { placeId: "142823291", start: t(98), end: t(97.5), open: false, kick: "You were kicked for exploiting" }
+      ],
       cleanup: [{ name: "Security log cleared", time: t(2.8) }],
       findings: [
         { name: "Potassium", category: "Internal executor", group: "cheat", cheat: true, evidence: "Ran on this PC", time: t(3.1), path: "C:\\Program Files\\Epic Games\\OpXOyu\\Potassium.exe", sources: ["BAM", "Prefetch", "UserAssist"], runCount: 7, runTimes: [t(3.1), t(27), t(50), t(122)], games: [{ placeId: "920587237", how: "during" }] },

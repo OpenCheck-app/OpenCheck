@@ -300,6 +300,15 @@ namespace PCCheck.Engine
                         { "cheat", f.IsCheat }
                     }).ToArray() },
                 { "reportCode", ReportCode(r) },
+                // Recent Roblox games from Roblox's own logs (place ID and times only), with kicks.
+                { "games", (r.Sessions ?? new List<RobloxSession>()).Select(s => (object)new Dictionary<string, object>
+                    {
+                        { "placeId", s.PlaceId.ToString(CultureInfo.InvariantCulture) },
+                        { "start", s.Start.ToString("o", CultureInfo.InvariantCulture) },
+                        { "end", s.End.HasValue ? s.End.Value.ToString("o", CultureInfo.InvariantCulture) : null },
+                        { "open", s.NoLeave },
+                        { "kick", s.KickReason }
+                    }).ToArray() },
                 // On screen only. Never part of the copied or saved report, and not covered by the report code.
                 { "activityDays", Scanner.ActivityDays },
                 { "activity", (r.Activity ?? new List<ActivityItem>()).Select(a => (object)new Dictionary<string, object>
