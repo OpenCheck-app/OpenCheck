@@ -5,7 +5,7 @@ Lucid finds what's on the PC. These steps make sure it's the player's real PC, t
 ## Before the check
 1. Get on a **live screenshare** of the player's whole screen.
 2. Have them download Lucid from the official page while you watch. Don't accept a copy they already had.
-3. **Check the download is real.** Have them unzip it, open Command Prompt in that folder and run:
+3. **Check the download is real.** Have them open Command Prompt in their Downloads folder and run:
    ```
    certutil -hashfile Lucid.exe SHA256
    ```

@@ -1,5 +1,5 @@
 ## Download
-Download **Lucid.zip** below, unzip it, and run `Lucid.exe`. Keep the other files next to it.
+Download **Lucid.exe** below and run it. It's a single file: nothing to unzip or install.
 
 This page is the only official download. If you got Lucid anywhere else, delete it and download it here.
 
@@ -17,9 +17,9 @@ The SHA-256 shown at the top of every Lucid report must match the `Lucid.exe` li
 
 **Build proof.** This release was built by GitHub Actions from this repository's public code. To check it yourself, install the [GitHub CLI](https://cli.github.com) and run:
 ```
-gh attestation verify Lucid.zip --repo {{REPO}}
+gh attestation verify Lucid.exe --repo {{REPO}}
 ```
 
-**VirusTotal:** (paste the VirusTotal link for Lucid.zip here)
+**VirusTotal:** (paste the VirusTotal link for Lucid.exe here)
 
 Lucid is open source and is not affiliated with Roblox Corporation.

@@ -61,6 +61,7 @@ namespace PCCheck
         {
             try
             {
+                WebViewLoader.Prepare();   // Microsoft's loader, built into Lucid.exe so it ships as one file
                 var env = await CoreWebView2Environment.CreateAsync(null, webDataDir);
                 await web.EnsureCoreWebView2Async(env);
             }
