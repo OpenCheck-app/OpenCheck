@@ -59,6 +59,7 @@ namespace PCCheck.Tests
             string csproj = File.ReadAllText(Path.Combine(Repo.Root, "src", "PCCheck", "PCCheck.csproj"));
             Assert.DoesNotMatch(@"EmbeddedResource[^>]*\.(dll|exe|sys)", csproj);
             AssertNotUsed(@"LoadLibrary|GetProcAddress", "only EdgeView may load the WebView2 Runtime", "EdgeView.cs");
+            AssertNotUsed(@"GetProcAddress|GetDelegateForFunctionPointer", "no code calls functions by address");
             string code = File.ReadAllText(Path.Combine(Repo.Root, "src", "PCCheck", "EdgeView.cs"));
             Assert.Single(Regex.Matches(code, @"LoadLibraryExW\(dll").Cast<Match>());
             Assert.Contains("IsSignedByMicrosoft(dll)) return dll;", code);
