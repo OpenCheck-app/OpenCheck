@@ -28,8 +28,14 @@ jobs:
       - name: Run tests (parsers, matching, and safety checks)
         run: dotnet test tests/PCCheck.Tests/PCCheck.Tests.csproj -c Release --logger "console;verbosity=normal"
 
+      # A release build takes its version from the tag (v2.0.2 -> 2.0.2), so the app always shows the same version as its release.
       - name: Build
-        run: dotnet build src/PCCheck/PCCheck.csproj -c Release -o out
+        shell: pwsh
+        run: |
+          $v = ""
+          if ("${{ github.ref }}" -like "refs/tags/v*") { $v = "-p:Version=" + ("${{ github.ref_name }}".TrimStart("v")) }
+          dotnet build src/PCCheck/PCCheck.csproj -c Release -o out $v
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # Code signing (optional, recommended): see "Signing" in README.md.
 
