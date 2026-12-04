@@ -15,15 +15,16 @@ namespace PCCheck.Engine
         string ScanDevicesAndSandboxes()
         {
             var found = new List<string>();
-            Tick("Reading USB drive history", 0.15);
-            var usbTimes = ScanUsbHistory(found);
-            Tick("Checking programs run from other drives", 0.45);
+            var usbTimes = new List<DateTime>();   // the USB history list was removed: plugging in a drive isn't cheating
+            Tick("Checking programs run from other drives", 0.3);
             ScanRemovableRuns(found, usbTimes);
             Tick("Checking for sandbox and freeze tools", 0.75);
             ScanSandboxes(found);
-            Tick("Checking for DMA flashing tools", 0.9);
+            Tick("Checking for DMA flashing tools", 0.6);
             ScanDmaUsbTools(found);
-            return found.Count == 0 ? "No USB programs or sandboxes" : string.Join(", ", found);
+            Tick("Looking for a second Windows install", 0.85);
+            ScanOtherWindowsInstalls(found);
+            return found.Count == 0 ? "Nothing hidden found" : string.Join(", ", found);
         }
 
         List<DateTime> ScanUsbHistory(List<string> found)

@@ -1,6 +1,6 @@
 name: Build and test
 
-# Builds OpenCheck.exe on GitHub's own Windows machines, straight from this public source code.
+# Builds Lucid.exe on GitHub's own Windows machines, straight from this public source code.
 # Every run publishes the SHA-256 of the .exe so anyone can confirm a download matches this code.
 
 on:
@@ -45,10 +45,10 @@ jobs:
             Copy-Item $_.FullName $dest
           }
           Copy-Item README.md pkg/README.md
-          Compress-Archive -Path pkg/* -DestinationPath dist/OpenCheck.zip
-          $exe = (Get-FileHash pkg/OpenCheck.exe -Algorithm SHA256).Hash.ToLower()
-          $zip = (Get-FileHash dist/OpenCheck.zip -Algorithm SHA256).Hash.ToLower()
-          "$exe  OpenCheck.exe`n$zip  OpenCheck.zip" | Out-File dist/SHA256SUMS.txt -Encoding ascii
+          Compress-Archive -Path pkg/* -DestinationPath dist/Lucid.zip
+          $exe = (Get-FileHash pkg/Lucid.exe -Algorithm SHA256).Hash.ToLower()
+          $zip = (Get-FileHash dist/Lucid.zip -Algorithm SHA256).Hash.ToLower()
+          "$exe  Lucid.exe`n$zip  Lucid.zip" | Out-File dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
           "### SHA-256`n``````n$(Get-Content dist/SHA256SUMS.txt -Raw)``````" >> $env:GITHUB_STEP_SUMMARY
 
@@ -63,7 +63,7 @@ jobs:
           & $mp -SignatureUpdate | Out-Host
           Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, AntivirusSignatureVersion, AMEngineVersion | Out-Host
           $failed = $false
-          foreach ($f in @("pkg/OpenCheck.exe", "dist/OpenCheck.zip")) {
+          foreach ($f in @("pkg/Lucid.exe", "dist/Lucid.zip")) {
             $full = (Resolve-Path $f).Path
             & $mp -Scan -ScanType 3 -File $full -DisableRemediation | Out-Host
             $code = $LASTEXITCODE
@@ -73,21 +73,21 @@ jobs:
           }
           Get-MpThreatDetection | Format-List | Out-Host
           if ($failed) { exit 1 }
-          "### Microsoft Defender`nOpenCheck.exe and OpenCheck.zip scanned clean with the latest definitions." >> $env:GITHUB_STEP_SUMMARY
+          "### Microsoft Defender`nLucid.exe and Lucid.zip scanned clean with the latest definitions." >> $env:GITHUB_STEP_SUMMARY
 
       # Signed proof that these files were built by this workflow from this repo's public code.
-      # Anyone can check a download with:  gh attestation verify OpenCheck.zip --repo OWNER/REPO
+      # Anyone can check a download with:  gh attestation verify Lucid.zip --repo OWNER/REPO
       - name: Attest build provenance
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v1
         with:
           subject-path: |
-            dist/OpenCheck.zip
-            pkg/OpenCheck.exe
+            dist/Lucid.zip
+            pkg/Lucid.exe
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenCheck
+          name: Lucid
           path: dist/*
 
       - name: Add hashes to release notes
@@ -104,5 +104,5 @@ jobs:
           body_path: .github/RELEASE_TEMPLATE.md
           append_body: true
           files: |
-            dist/OpenCheck.zip
+            dist/Lucid.zip
             dist/SHA256SUMS.txt

@@ -1,5 +1,5 @@
 @echo off
-rem Builds OpenCheck.exe on your own PC.
+rem Builds Lucid.exe on your own PC.
 rem Needs the free .NET 8 SDK: https://dotnet.microsoft.com/download/dotnet/8.0
 cd /d "%~dp0"
 
@@ -29,6 +29,6 @@ if errorlevel 1 (
 )
 
 echo.
-echo Done. The app is in the "out" folder: out\OpenCheck.exe
+echo Done. The app is in the "out" folder: out\Lucid.exe
 echo Share the whole "out" folder (zip it). The .exe needs the WebView2 .dll files next to it.
 pause

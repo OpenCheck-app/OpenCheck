@@ -81,10 +81,10 @@ namespace PCCheck.Engine
             int strong = ordered.Count(f => StrengthRank(f) == 0), ask = ordered.Count(f => StrengthRank(f) == 1);
 
             var head = new StringBuilder();
-            head.Append("**OpenCheck: ").Append(VerdictWord(r.Verdict)).Append("**");
+            head.Append("**Lucid: ").Append(VerdictWord(r.Verdict)).Append("**");
             if (strong + ask > 0) head.Append(" (").Append(strong).Append(" strong, ").Append(ask).Append(" worth asking)");
             head.AppendLine();
-            if (!string.IsNullOrEmpty(r.SessionCode)) head.AppendLine("Session code: **" + r.SessionCode + "**");
+            head.AppendLine("Report code: **" + ReportCode(r) + "**" + (string.IsNullOrEmpty(r.SessionCode) ? "" : " | Session code: **" + r.SessionCode + "**"));
             if (!string.IsNullOrEmpty(r.Who)) head.AppendLine("Checked: " + r.Who);
             head.AppendLine(r.Pc + " | " + Time(r.Finished) + " | " + r.Mode + " scan | admin: " + (r.Admin ? "yes" : "**no (partial)**"));
             head.AppendLine("Verify: v" + r.AppVersion + " | SHA-256 `" + Short(r.AppSha256) + "`" + (r.PcId != null ? " | PC ID `" + r.PcId + "`" : ""));
@@ -109,11 +109,6 @@ namespace PCCheck.Engine
                 lines.Add(sb.ToString());
             }
             if (lines.Count == 0) lines.Add("Nothing on the cheat list was found, and nothing else needs asking about.\n");
-            if (r.Sessions.Count > 0)
-            {
-                var last = r.Sessions[0];
-                lines.Add("\nLast Roblox game: place " + last.PlaceId + " (roblox.com/games/" + last.PlaceId + "), " + Clock(last.Start) + ". " + r.Sessions.Count + " sessions in the logs.\n");
-            }
 
             var body = new StringBuilder(head.ToString());
             int shown = 0;
@@ -131,6 +126,25 @@ namespace PCCheck.Engine
             return body.ToString().TrimEnd();
         }
 
+        /// <summary>
+        /// A short code worked out from everything in the report (verdict, findings, times, codes). It's shown on the player's
+        /// screen and in the copied text: if someone edits the text before pasting it, the code no longer matches the screen.
+        /// </summary>
+        public static string ReportCode(Report r)
+        {
+            var sb = new StringBuilder();
+            sb.Append("Lucid report v1|").Append(r.Verdict).Append('|').Append(r.SessionCode).Append('|').Append(r.Who).Append('|')
+              .Append(r.Finished.ToString("o", CultureInfo.InvariantCulture)).Append('|').Append(r.PcId).Append('|').Append(r.AppSha256);
+            foreach (var f in r.Findings.OrderBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => x.Path ?? "", StringComparer.Ordinal))
+                sb.Append('|').Append(f.Name).Append(';').Append(f.Category).Append(';').Append(f.Evidence).Append(';')
+                  .Append(f.Time.HasValue ? f.Time.Value.ToString("o", CultureInfo.InvariantCulture) : "").Append(';').Append(f.Path);
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var hex = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()))).Replace("-", "");
+                return hex.Substring(0, 4) + "-" + hex.Substring(4, 4);
+            }
+        }
+
         static string Short(string hash)
         {
             if (string.IsNullOrEmpty(hash)) return "unknown";
@@ -140,8 +154,9 @@ namespace PCCheck.Engine
         public static string BuildText(Report r)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("OPENCHECK: " + VerdictWord(r.Verdict));
+            sb.AppendLine("LUCID: " + VerdictWord(r.Verdict));
             sb.AppendLine(new string('=', 60));
+            sb.AppendLine("Report code: " + ReportCode(r) + "   (shown on the player's screen; if it differs, this text was edited)");
             if (!string.IsNullOrEmpty(r.SessionCode)) sb.AppendLine("Session code: " + r.SessionCode);
             if (!string.IsNullOrEmpty(r.Who)) sb.AppendLine("Checked:     " + r.Who);
             sb.AppendLine("PC:          " + r.Pc);
@@ -171,14 +186,6 @@ namespace PCCheck.Engine
                 sb.AppendLine();
             }
 
-            if (r.Sessions.Count > 0)
-            {
-                sb.AppendLine("Recent Roblox games (from Roblox's logs)");
-                sb.AppendLine(new string('-', 60));
-                foreach (var g in r.Sessions.Take(20))
-                    sb.AppendLine("  " + Clock(g.Start) + (g.End.HasValue ? " to " + g.End.Value.ToString("HH:mm", CultureInfo.InvariantCulture) : "") + "   place " + g.PlaceId + "   roblox.com/games/" + g.PlaceId);
-                sb.AppendLine();
-            }
 
             if (r.Notes.Count > 0)
             {
@@ -189,7 +196,7 @@ namespace PCCheck.Engine
             }
             sb.AppendLine("A match is evidence, not proof. Names can be renamed and innocent files can share a name.");
             sb.AppendLine("A moderator should make the final call.");
-            sb.AppendLine("OpenCheck is open source and is not affiliated with Roblox Corporation.");
+            sb.AppendLine("Lucid is open source and is not affiliated with Roblox Corporation.");
             return sb.ToString();
         }
 
@@ -200,13 +207,14 @@ namespace PCCheck.Engine
             var sb = new StringBuilder();
             sb.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
             sb.Append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">");
-            sb.Append("<title>OpenCheck: ").Append(h(VerdictWord(r.Verdict))).Append("</title><style>");
+            sb.Append("<title>Lucid: ").Append(h(VerdictWord(r.Verdict))).Append("</title><style>");
             sb.Append("body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;color:#172033;background:#EDF0F4;margin:0;padding:32px 16px}");
             sb.Append("main{max-width:860px;margin:auto;background:#fff;border:1px solid #DCE1E8;border-radius:12px;padding:32px}");
             sb.Append("h1{font-size:40px;margin:0 0 4px;color:").Append(color).Append("}dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;color:#5E6779;font-size:14px}dd{margin:0;color:#172033;word-break:break-all}");
             sb.Append(".f{border-left:4px solid #4A6280;padding:10px 14px;margin:12px 0;background:#F5F7FA;border-radius:6px}.High{border-color:#C8362F}.Medium{border-color:#A86E06}");
             sb.Append(".f b{font-size:16px}.f span{color:#5E6779}.p{font:13px Consolas,monospace;color:#5E6779;word-break:break-all}small{color:#5E6779}</style></head><body><main>");
             sb.Append("<h1>").Append(h(VerdictWord(r.Verdict))).Append("</h1><dl>");
+            sb.Append("<dt>Report code</dt><dd><b>").Append(h(ReportCode(r))).Append("</b></dd>");
             if (!string.IsNullOrEmpty(r.SessionCode)) sb.Append("<dt>Session code</dt><dd><b>").Append(h(r.SessionCode)).Append("</b></dd>");
             if (!string.IsNullOrEmpty(r.Who)) sb.Append("<dt>Checked</dt><dd>").Append(h(r.Who)).Append("</dd>");
             sb.Append("<dt>PC</dt><dd>").Append(h(r.Pc)).Append("</dd>");
@@ -238,7 +246,7 @@ namespace PCCheck.Engine
                 foreach (var n in r.Notes) sb.Append("<li>").Append(h(n)).Append("</li>");
                 sb.Append("</ul>");
             }
-            sb.Append("<p><small>A match is evidence, not proof. A moderator should make the final call. OpenCheck is open source and is not affiliated with Roblox Corporation.</small></p></main></body></html>");
+            sb.Append("<p><small>A match is evidence, not proof. A moderator should make the final call. Lucid is open source and is not affiliated with Roblox Corporation.</small></p></main></body></html>");
             return sb.ToString();
         }
 
@@ -248,7 +256,7 @@ namespace PCCheck.Engine
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             string who = Parsers.SafeName(r.Who, 30);
             foreach (char c in Path.GetInvalidFileNameChars()) who = who.Replace(c.ToString(), "");
-            string baseName = "OpenCheck" + (who.Length > 0 ? " - " + who : "") + " - " + r.Finished.ToString("yyyy-MM-dd HHmm", CultureInfo.InvariantCulture);
+            string baseName = "Lucid" + (who.Length > 0 ? " - " + who : "") + " - " + r.Finished.ToString("yyyy-MM-dd HHmm", CultureInfo.InvariantCulture);
             string txt = Path.Combine(desktop, baseName + ".txt");
             string html = Path.Combine(desktop, baseName + ".html");
             File.WriteAllText(txt, BuildText(r), new UTF8Encoding(false));
@@ -291,7 +299,7 @@ namespace PCCheck.Engine
                         { "note", f.Note },
                         { "cheat", f.IsCheat }
                     }).ToArray() },
-                { "sessions", r.Sessions.Take(20).Select(g => (object)SessionUi(g, null)).ToArray() }
+                { "reportCode", ReportCode(r) }
             };
         }
 

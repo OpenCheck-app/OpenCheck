@@ -85,6 +85,7 @@ namespace PCCheck.Engine
             string letter = drive.Name.TrimEnd('\\');
             var hits = new Dictionary<string, JournalHit>(StringComparer.OrdinalIgnoreCase);
             var prefetchDeletes = new List<DateTime>();
+            var recordDeletes = new Dictionary<string, DateTime>();
             var robloxLogDeletes = new List<DateTime>();
             var jumpListDeletes = new List<DateTime>();
             var recycledRefs = new HashSet<long>();
@@ -141,6 +142,12 @@ namespace PCCheck.Engine
 
                             if (isDelete && rec.Time.HasValue)
                             {
+                                string record = TraceParsers.ForensicRecordName(rec.Name);
+                                if (record != null)
+                                {
+                                    DateTime prevRecord;
+                                    if (!recordDeletes.TryGetValue(record, out prevRecord) || rec.Time.Value > prevRecord) recordDeletes[record] = rec.Time.Value;
+                                }
                                 if (rec.Name.EndsWith(".pf", StringComparison.OrdinalIgnoreCase)) prefetchDeletes.Add(rec.Time.Value);
                                 else if (Parsers.IsRobloxLogName(rec.Name)) robloxLogDeletes.Add(rec.Time.Value);
                                 else if (Parsers.IsJumpListName(rec.Name)) jumpListDeletes.Add(rec.Time.Value);
@@ -193,6 +200,14 @@ namespace PCCheck.Engine
                     if (recycled) f.Note = "Moved to the Recycle Bin.";
                     else if (h.Evidence == Evidence.Renamed) f.Note = "Renamed from this name. Cheats are often renamed to avoid checks.";
                     Add(f);
+                }
+
+                // The exact record files PC checks read, deleted (Windows never does this itself).
+                foreach (var rd in recordDeletes)
+                {
+                    Add(Simple(rd.Key + " was deleted", "Tampering", Severity.Medium, Evidence.Tamper, Groups.Tamper, rd.Value,
+                        rd.Key + ", drive " + letter, "Drive change log (USN)",
+                        "Windows keeps this file for good and never deletes it during normal use. Deleting it wipes the records a PC check reads, so ask why it was removed."));
                 }
 
                 // Prefetch wiped in one go?

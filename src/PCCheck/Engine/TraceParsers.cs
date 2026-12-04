@@ -423,6 +423,63 @@ namespace PCCheck.Engine
             return "unknown";
         }
 
+        // ---------- Anti-bypass helpers ----------
+
+        static readonly string[] SandboxModules = { "sbiedll.dll", "sbiehook.dll", "snxhk.dll", "cmdvrt32.dll", "cmdvrt64.dll", "pstorec.dll", "sxin.dll", "dir_watch.dll" };
+
+        /// <summary>DLLs that sandboxes (Sandboxie, Comodo, Avast sandbox, Shadow Defender and similar) load into programs running inside them.</summary>
+        public static bool IsSandboxModule(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string name = System.IO.Path.GetFileName(path).ToLowerInvariant();
+            return SandboxModules.Contains(name);
+        }
+
+        /// <summary>
+        /// Places a DLL loaded into Lucid normally comes from: Windows, Program Files (antivirus, drivers, overlays),
+        /// Windows Defender's platform folder, the Edge WebView2 runtime, and Lucid's own folder. Anything else
+        /// (Downloads, Temp, AppData, another drive) was put there by a program the user ran.
+        /// </summary>
+        public static bool IsTrustedModulePath(string path, string appDir, string windowsDir)
+        {
+            if (string.IsNullOrEmpty(path)) return true;
+            string p = path.ToLowerInvariant();
+            if (!string.IsNullOrEmpty(appDir) && p.StartsWith(appDir.TrimEnd('\\').ToLowerInvariant() + "\\")) return true;
+            if (!string.IsNullOrEmpty(windowsDir) && p.StartsWith(windowsDir.TrimEnd('\\').ToLowerInvariant() + "\\")) return true;
+            if (p.Length > 3 && p[1] == ':')
+            {
+                string rest = p.Substring(2);
+                if (rest.StartsWith(@"\program files\") || rest.StartsWith(@"\program files (x86)\") || rest.StartsWith(@"\programdata\microsoft\windows defender\")) return true;
+            }
+            if (p.Contains(@"\microsoft\edgewebview\") || p.Contains(@"\microsoft\edge\application\")) return true;
+            return false;
+        }
+
+        /// <summary>A program path inside a hidden file stream, like "C:\x\notes.txt:loader.exe".</summary>
+        public static bool IsHiddenStreamPath(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path.Length < 4) return false;
+            int from = path.StartsWith(@"\\?\") ? 6 : 2;
+            return path.IndexOf(':', from) > 0;
+        }
+
+        /// <summary>
+        /// The Windows record files that PC checks read. Windows never deletes these during normal use, so a deletion
+        /// in the drive's change log means someone wiped them. Returns what the file is, or null.
+        /// </summary>
+        public static string ForensicRecordName(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName)) return null;
+            string n = fileName.ToLowerInvariant();
+            if (n == "amcache.hve") return "Amcache (record of every program that ran)";
+            if (n == "pcaapplaunchdic.txt" || n == "pcageneraldb0.txt" || n == "pcageneraldb1.txt") return "Program launch log (PCA)";
+            if (n == "consolehost_history.txt") return "PowerShell history";
+            if (n == "srudb.dat") return "App usage database (SRUM)";
+            if (n == "security.evtx" || n == "system.evtx" || n == "application.evtx" || n == "microsoft-windows-powershell%4operational.evtx" ||
+                n == "windows powershell.evtx" || n == "microsoft-windows-windows defender%4operational.evtx") return "Event log file";
+            return null;
+        }
+
         /// <summary>A driver file sitting in a user's own folders. Real drivers install under Windows or Program Files.</summary>
         public static bool IsPersonalFolderDriver(string imagePath)
         {

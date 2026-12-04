@@ -7,7 +7,7 @@ using Microsoft.Win32;
 namespace PCCheck.Engine
 {
     /// <summary>
-    /// Places experienced manual PC checkers look that OpenCheck didn't read before: the Run box history,
+    /// Places experienced manual PC checkers look that weren't read before: the Run box history,
     /// Windows Security's current settings, recent website lookups (DNS cache) and USB tools used with DMA cards.
     /// Read-only, and only matches are kept.
     /// </summary>

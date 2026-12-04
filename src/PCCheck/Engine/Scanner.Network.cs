@@ -14,6 +14,15 @@ namespace PCCheck.Engine
         /// firewall rules and their history, and the times the network connected or disconnected.
         /// Nothing is sent and no connection is made.
         /// </summary>
+        /// <summary>Lag switches: Roblox firewall rules switched on and off. VPNs and ping boosters aren't cheats and aren't reported.</summary>
+        string ScanLagSwitches()
+        {
+            var found = new List<string>();
+            Tick("Reading firewall history", 0.4);
+            ScanFirewallHistory(found);
+            return found.Count == 0 ? "No lag switch found" : string.Join(", ", found);
+        }
+
         string ScanNetwork()
         {
             var found = new List<string>();

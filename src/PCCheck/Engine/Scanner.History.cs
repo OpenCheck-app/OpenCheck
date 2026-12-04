@@ -183,6 +183,7 @@ namespace PCCheck.Engine
                 using (var ua = Registry.Users.OpenSubKey(sid + @"\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist"))
                 {
                     if (ua == null) return;
+                    int total = 0;
                     foreach (var guid in ua.GetSubKeyNames())
                     {
                         using (var count = ua.OpenSubKey(guid + @"\Count"))
@@ -190,6 +191,7 @@ namespace PCCheck.Engine
                             if (count == null) continue;
                             foreach (var encoded in count.GetValueNames())
                             {
+                                total++;
                                 string name = Parsers.Rot13(encoded);
                                 var sig = matcher.MatchName(name);
                                 if (sig == null) continue;
@@ -200,6 +202,7 @@ namespace PCCheck.Engine
                             }
                         }
                     }
+                    userAssistCounts[sid] = total;
                 }
             }
             catch { }
