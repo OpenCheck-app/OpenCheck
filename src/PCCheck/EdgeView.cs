@@ -62,26 +62,17 @@ namespace PCCheck
             SetEnvironmentVariableW("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", "");
             SetEnvironmentVariableW("WEBVIEW2_USER_DATA_FOLDER", "");
 
-            IntPtr module = LoadLibraryExW(dll, IntPtr.Zero, LOAD_WITH_ALTERED_SEARCH_PATH);
-            if (module == IntPtr.Zero) throw new RuntimeMissingException("The WebView2 Runtime couldn't be loaded (error " + Marshal.GetLastWin32Error() + ").");
-            IntPtr proc = GetProcAddress(module, "CreateWebViewEnvironmentWithOptionsInternal");
-            if (proc == IntPtr.Zero) throw new RuntimeMissingException("This WebView2 Runtime is too old. Update Microsoft Edge WebView2, then open Lucid again.");
-            var create = (CreateEnvironment)Marshal.GetDelegateForFunctionPointer(proc, typeof(CreateEnvironment));
+            // Load the runtime file by its full path first, so the call below can only reach Microsoft's signed copy
+            // (Windows reuses an already loaded file of the same name instead of searching for one).
+            if (LoadLibraryExW(dll, IntPtr.Zero, LOAD_WITH_ALTERED_SEARCH_PATH) == IntPtr.Zero)
+                throw new RuntimeMissingException("The WebView2 Runtime couldn't be loaded (error " + Marshal.GetLastWin32Error() + ").");
 
             var envDone = new EnvironmentHandler();
             var options = new EnvironmentOptions();
-            IntPtr optionsPtr = Marshal.GetComInterfaceForObject(options, typeof(ICoreWebView2EnvironmentOptions));
-            IntPtr handlerPtr = Marshal.GetComInterfaceForObject(envDone, typeof(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler));
-            try
-            {
-                int hr = create(1, 0 /* installed runtime */, userDataFolder, optionsPtr, handlerPtr);
-                if (hr < 0) Marshal.ThrowExceptionForHR(hr);
-            }
-            finally
-            {
-                Marshal.Release(optionsPtr);
-                Marshal.Release(handlerPtr);
-            }
+            int hr;
+            try { hr = CreateWebViewEnvironmentWithOptionsInternal(1, 0 /* installed runtime */, userDataFolder, options, envDone); }
+            catch (EntryPointNotFoundException) { throw new RuntimeMissingException("This WebView2 Runtime is too old. Update Microsoft Edge WebView2, then open Lucid again."); }
+            if (hr < 0) Marshal.ThrowExceptionForHR(hr);
             var environment = (ICoreWebView2Environment)await envDone.Result.Task;
             GC.KeepAlive(options);
 
@@ -195,8 +186,12 @@ namespace PCCheck
 
         // ---- Microsoft's WebView2 COM interfaces (from WebView2.idl), only the parts Lucid uses ----
 
-        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        delegate int CreateEnvironment(int checkRunningInstance, int runtimeType, [MarshalAs(UnmanagedType.LPWStr)] string userDataFolder, IntPtr options, IntPtr handler);
+        /// <summary>The WebView2 Runtime's own start function (what Microsoft's loader calls).</summary>
+        [DllImport("EmbeddedBrowserWebView.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        static extern int CreateWebViewEnvironmentWithOptionsInternal(int checkRunningInstance, int runtimeType,
+            [MarshalAs(UnmanagedType.LPWStr)] string userDataFolder,
+            [MarshalAs(UnmanagedType.Interface)] ICoreWebView2EnvironmentOptions options,
+            [MarshalAs(UnmanagedType.Interface)] ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler handler);
 
         [StructLayout(LayoutKind.Sequential)]
         struct RECT { public int left, top, right, bottom; }
@@ -311,9 +306,6 @@ namespace PCCheck
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern IntPtr LoadLibraryExW(string fileName, IntPtr reserved, uint flags);
-
-        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true, BestFitMapping = false)]
-        static extern IntPtr GetProcAddress(IntPtr module, string name);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool SetEnvironmentVariableW(string name, string value);
