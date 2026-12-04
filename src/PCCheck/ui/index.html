@@ -476,87 +476,123 @@ const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const GLYPHS = "01{}[]()<>;:=+-*/#$%&|!?_~^lucidLUCIDfnrtvx0101";
 const ASPECT = 1.7;   // code characters are taller than they are wide
 class CodeArt {
+  /* Drawn once, animated cheaply: the code characters are painted into a tall texture ahead of time,
+     and each frame only slides that texture down column by column and masks it to the shape.
+     That's about one draw per column per frame, so it stays at 60 fps even while the scan is busy. */
   constructor(canvas, grid, o){
     this.c = canvas; this.ctx = canvas.getContext("2d");
     this.rows = grid.length; this.cols = Math.max(...grid.map(r => r.length));
     this.o = Object.assign({ speed: 1200, white: false, glyphs: GLYPHS, block: .14 }, o);
-    const G = this.o.glyphs;
     this.cells = [];
-    grid.forEach((row, r) => { for (let c = 0; c < row.length; c++){ const v = +row[c]; if (v) this.cells.push({ r, c, v, i: r * this.cols + c, col: (rand() * PALETTE.length) | 0, g: (rand() * G.length) | 0 }); } });
-    this.colSpeed = []; this.colOff = []; this.headSpeed = []; this.headOff = [];
-    for (let c = 0; c < this.cols; c++){ this.colSpeed.push(1.5 + rand() * 4); this.colOff.push(rand() * 100); this.headSpeed.push(4 + rand() * 10); this.headOff.push(rand() * this.rows * 2); }
+    grid.forEach((row, r) => { for (let c = 0; c < row.length; c++){ const v = +row[c]; if (v) this.cells.push({ r, c, v }); } });
+    this.colSpeed = []; this.colOff = [];
+    for (let c = 0; c < this.cols; c++){ this.colSpeed.push(.6 + rand() * 1.8); this.colOff.push(rand() * 1000); }
     this.fill = -1; this.target = -1; this.w = 3; this.lastNow = 0; this.restart();
   }
   size(w){
-    this.w = w; this.h = w * ASPECT; const dpr = (window.devicePixelRatio || 1) * ZOOM;
-    const W = Math.ceil(this.cols * w), H = Math.ceil(this.rows * this.h);
+    this.w = w; this.h = w * ASPECT;
+    const dpr = (window.devicePixelRatio || 1) * ZOOM, W = Math.ceil(this.cols * w), H = Math.ceil(this.rows * this.h);
     this.c.style.width = W + "px"; this.c.style.height = H + "px";
     this.c.width = Math.ceil(W * dpr); this.c.height = Math.ceil(H * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // a sheet of every glyph in every colour, so each frame is just copies
-    const gw = Math.ceil(w * dpr), gh = Math.ceil(this.h * dpr), colors = PALETTE.concat(["#FFFFFF"]);
-    const G = this.o.glyphs;
-    const atlas = document.createElement("canvas"); atlas.width = gw * G.length; atlas.height = gh * colors.length;
-    const a = atlas.getContext("2d"); a.textAlign = "center"; a.textBaseline = "middle";
-    a.font = "700 " + Math.max(4, gh * .95) + "px " + getComputedStyle(document.body).getPropertyValue("--mono");
-    colors.forEach((col, y) => { a.fillStyle = col; for (let x = 0; x < G.length; x++) a.fillText(G[x], x * gw + gw / 2, y * gh + gh / 2 + gh * .04); });
-    this.atlas = atlas; this.gw = gw; this.gh = gh; this.WHITE = PALETTE.length;
+    this.dpr = dpr; this.PW = this.c.width; this.PH = this.c.height;
+    const cw = this.PW / this.cols, ch = this.PH / this.rows;
+    this.cw = cw; this.ch = ch;
+    const mk = (w2, h2) => { const k = document.createElement("canvas"); k.width = Math.max(1, Math.ceil(w2)); k.height = Math.max(1, Math.ceil(h2)); return k; };
+    const G = this.o.glyphs, font = "700 " + Math.max(4, ch * .95) + "px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    // 1) a tall sheet of random code characters, two shapes tall, so it can scroll and wrap
+    const tex = mk(this.PW, this.PH * 2), t = tex.getContext("2d");
+    t.textAlign = "center"; t.textBaseline = "middle"; t.font = font;
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++){
+      t.fillStyle = PALETTE[(rand() * PALETTE.length) | 0];
+      t.fillText(G[(rand() * G.length) | 0], c * cw + cw / 2, r * ch + ch / 2 + ch * .04);
+    }
+    t.drawImage(tex, 0, 0, this.PW, this.PH, 0, this.PH, this.PW, this.PH);   // second half repeats the first, so the scroll wraps seamlessly
+    // 2) the shape: how strongly each cell shows (fainter for the figure's soft parts)
+    const mask = mk(this.PW, this.PH), m = mask.getContext("2d");
+    // 3) faint blocks behind the characters, and the logo's white square, which don't move
+    const base = mk(this.PW, this.PH), b = base.getContext("2d");
+    const top = mk(this.PW, this.PH), tp = top.getContext("2d");
+    tp.textAlign = "center"; tp.textBaseline = "middle"; tp.font = font; tp.fillStyle = "#FFFFFF";
+    for (const d of this.cells){
+      const a = d.v === 1 ? .38 : d.v === 2 ? .8 : 1;
+      const x = d.c * cw, y = d.r * ch;
+      if (this.o.white && d.v === 2){
+        b.globalAlpha = .45; b.fillStyle = "#FFFFFF"; b.fillRect(x + .5, y + .5, cw - 1, ch - 1);
+        tp.fillText(G[(rand() * G.length) | 0], x + cw / 2, y + ch / 2 + ch * .04);
+        continue;
+      }
+      m.globalAlpha = a; m.fillStyle = "#000"; m.fillRect(x, y, Math.ceil(cw), Math.ceil(ch));
+      if (this.o.block > 0){ b.globalAlpha = this.o.block * a; b.fillStyle = PALETTE[(rand() * PALETTE.length) | 0]; b.fillRect(x + .5, y + .5, cw - 1, ch - 1); }
+    }
+    this.tex = tex; this.mask = mask; this.base = base; this.top = top;
+    this.layer = mk(this.PW, this.PH); this.lctx = this.layer.getContext("2d");
   }
   fit(maxW, maxH){ this.size(Math.max(1.5, Math.min(maxW / this.cols, maxH / (this.rows * ASPECT)))); }
   restart(delay){ this.t0 = performance.now() + (delay || 0); }
   draw(now){
-    const ctx = this.ctx, w = this.w, h = this.h, o = this.o, total = this.rows * this.cols;
-    ctx.clearRect(0, 0, this.cols * w, this.rows * h);
+    if (!this.tex) return;
+    const ctx = this.ctx, PW = this.PW, PH = this.PH, cw = this.cw, ch = this.ch, o = this.o;
     const dt = Math.min(.1, Math.max(0, (now - (this.lastNow || now)) / 1000)); this.lastNow = now;
     if (this.target < 0) this.fill = -1;
     else if (this.fill < 0 || REDUCED) this.fill = this.target;
     else this.fill += (this.target - this.fill) * Math.min(1, dt * 2.2);
-    const t = Math.max(0, (now - this.t0) / 1000), ts = now / 1000;
-    const typed = REDUCED ? total + 1 : t * o.speed;           // how many cells the cursor has typed so far
-    const G = this.o.glyphs, N = G.length, blk = this.o.block;
-    for (const d of this.cells){
-      if (d.i > typed) continue;
-      const justTyped = typed - d.i < this.cols * .6;
-      let g = d.g, col = d.col, a = d.v === 1 ? .38 : d.v === 2 ? .8 : .92;
-      if (!REDUCED){
-        // the code scrolls down each column, and a brighter "head" runs down it
-        g = (d.g + Math.floor(ts * this.colSpeed[d.c] + this.colOff[d.c]) - d.r * 7) % N; if (g < 0) g += N;
-        const head = (ts * this.headSpeed[d.c] + this.headOff[d.c]) % (this.rows * 2);
-        const k = head - d.r;
-        if (k >= 0 && k < 6){ a = Math.min(1, a + (1 - k / 6) * .5); if (k < 1) col = this.WHITE; }
-        else a *= .72;
+    const ts = now / 1000, t = Math.max(0, (now - this.t0) / 1000);
+    const total = this.rows * this.cols, typed = REDUCED ? total + 1 : t * o.speed;
+
+    // the code, scrolling down each column at its own speed, cut to the shape
+    const L = this.lctx;
+    L.globalCompositeOperation = "source-over"; L.clearRect(0, 0, PW, PH);
+    const texH = this.tex.height;
+    for (let c = 0; c < this.cols; c++){
+      const sx = Math.floor(c * cw), sw = Math.ceil(cw);
+      const off = REDUCED ? 0 : ((ts * this.colSpeed[c] * ch * 2.2 + this.colOff[c] * ch) % (PH)) | 0;   // pixels scrolled
+      const sy = texH - PH - off;                       // window into the sheet; moves up the sheet so the code falls down
+      L.drawImage(this.tex, sx, sy, sw, PH, sx, 0, sw, PH);
+    }
+    L.globalCompositeOperation = "destination-in"; L.drawImage(this.mask, 0, 0);
+    L.globalCompositeOperation = "source-over";
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, PW, PH);
+    ctx.save();
+    if (typed < total){
+      // typing in: only the rows written so far, plus the current row up to the cursor
+      const full = Math.floor(typed / this.cols), part = typed - full * this.cols;
+      ctx.beginPath(); ctx.rect(0, 0, PW, full * ch); ctx.rect(0, full * ch, part * cw, ch); ctx.clip();
+    }
+    const drawAll = (alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(this.base, 0, 0); ctx.drawImage(this.layer, 0, 0); ctx.drawImage(this.top, 0, 0); };
+    if (this.fill >= 0){
+      const y = Math.round((1 - this.fill) * PH), edge = ch * 4;
+      drawAll(.22);                                     // the whole figure, dim
+      ctx.save(); ctx.beginPath(); ctx.rect(0, y, PW, PH - y); ctx.clip(); drawAll(1); ctx.restore();   // lit below the line
+      // soft edge just above the line
+      ctx.save(); ctx.beginPath(); ctx.rect(0, Math.max(0, y - edge), PW, edge); ctx.clip(); drawAll(.45); ctx.restore();
+      if (!REDUCED && this.fill < .999){
+        const g = ctx.createLinearGradient(0, 0, PW, 0);
+        g.addColorStop(0, "rgba(139,92,246,0)"); g.addColorStop(.5, "rgba(180,198,255,.6)"); g.addColorStop(1, "rgba(139,92,246,0)");
+        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, y - this.dpr, PW, 2 * this.dpr);
       }
-      if (justTyped){ col = this.WHITE; a = 1; g = (rand() * N) | 0; }
-      if (o.white && d.v === 2){ col = this.WHITE; a = 1; }
-      if (this.fill >= 0){
-        const above = ((this.rows - d.r) / this.rows - this.fill) * this.rows;
-        const k2 = Math.max(0, Math.min(1, (above + 1) / 6));
-        a *= 1 - k2 * .82;
-        if (above > -2 && above < 2 && !REDUCED){ a = Math.min(1, a + .4 * (1 - Math.abs(above) / 2)); col = this.WHITE; }
+    } else drawAll(1);
+    // a soft light that sweeps down the art now and then, brightening only the characters
+    if (!REDUCED && typed >= total){
+      const cycle = 5.5, p = (ts % cycle) / cycle, y = p * (PH + 200 * this.dpr) - 100 * this.dpr;
+      const g = ctx.createLinearGradient(0, y - 60 * this.dpr, 0, y + 60 * this.dpr);
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.28)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = g; ctx.fillRect(0, y - 60 * this.dpr, PW, 120 * this.dpr);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.restore();
+    // the typing cursor, then a slow blink
+    if (!REDUCED){
+      const done = typed >= total;
+      if (!done || Math.floor(now / 550) % 2 === 0){
+        const pos = Math.min(typed, total - 1), cr = Math.floor(pos / this.cols), cc = pos % this.cols;
+        ctx.globalAlpha = 1; ctx.fillStyle = "#C4B5FD";
+        if (done) ctx.fillRect(PW - cw * .9, PH - ch, cw * .9, ch);
+        else ctx.fillRect(cc * cw, cr * ch, Math.max(2, cw * .9), ch);
       }
-      // a faint solid block behind each character keeps the shape readable
-      if (blk > 0){ ctx.globalAlpha = blk * (d.v === 1 ? .5 : 1) * Math.min(1, a + .2); ctx.fillStyle = col === this.WHITE ? "#FFFFFF" : PALETTE[col]; ctx.fillRect(d.c * w + .3, d.r * h + .3, w - .6, h - .6); }
-      ctx.globalAlpha = a;
-      ctx.drawImage(this.atlas, g * this.gw, col * this.gh, this.gw, this.gh, d.c * w, d.r * h, w, h);
     }
     ctx.globalAlpha = 1;
-    if (!REDUCED){
-      // the typing cursor, then a blinking one at the end
-      const done = typed > total;
-      const pos = Math.min(typed, total - 1), cr = Math.floor(pos / this.cols), cc = pos % this.cols;
-      if (!done || Math.floor(now / 550) % 2 === 0){
-        ctx.fillStyle = "#C4B5FD"; ctx.shadowColor = "#8B5CF6"; ctx.shadowBlur = 10;
-        if (done) ctx.fillRect(this.cols * w - w * .9, (this.rows - 1) * h, w * .9, h);
-        else ctx.fillRect(cc * w, cr * h, Math.max(2, w * .9), h);
-        ctx.shadowBlur = 0;
-      }
-      if (this.fill >= 0 && this.fill < .999){
-        const y = (1 - this.fill) * this.rows * h, W = this.cols * w;
-        const gr = ctx.createLinearGradient(0, 0, W, 0);
-        gr.addColorStop(0, "rgba(139,92,246,0)"); gr.addColorStop(.5, "rgba(180,198,255,.5)"); gr.addColorStop(1, "rgba(139,92,246,0)");
-        ctx.fillStyle = gr; ctx.shadowColor = "#7C3AED"; ctx.shadowBlur = 14; ctx.fillRect(0, y - .5, W, 1); ctx.shadowBlur = 0;
-      }
-    }
   }
 }
 const LOCK = unrle(LOCK_GRID);
@@ -579,7 +615,7 @@ window.addEventListener("resize", () => { applyZoom(); fitFigure(); });
 if ("ResizeObserver" in window) new ResizeObserver(() => fitFigure()).observe(document.getElementById("figure"));
 let last = 0;
 function frame(now){
-  if (now - last > 30 && !document.hidden){      // about 30 frames a second keeps it smooth and leaves the CPU for the check
+  if (!document.hidden){                         // every screen refresh: each frame is only a few image copies
     last = now;
     for (const a of [lockArt, lockArt2, figArt]) if (visible(a.c)) a.draw(now);
   }
