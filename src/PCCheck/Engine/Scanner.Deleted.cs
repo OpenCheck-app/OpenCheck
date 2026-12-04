@@ -150,7 +150,12 @@ namespace PCCheck.Engine
                                     if (!recordDeletes.TryGetValue(record, out prevRecord) || rec.Time.Value > prevRecord) recordDeletes[record] = rec.Time.Value;
                                 }
                                 if (rec.Name.EndsWith(".pf", StringComparison.OrdinalIgnoreCase)) prefetchDeletes.Add(rec.Time.Value);
-                                else if (Parsers.IsRobloxLogName(rec.Name)) robloxLogDeletes.Add(rec.Time.Value);
+                                else if (Parsers.IsRobloxLogName(rec.Name))
+                                {
+                                    robloxLogDeletes.Add(rec.Time.Value);
+                                    var opened = Parsers.RobloxLogNameStart(rec.Name);   // the deleted log's name still says when Roblox opened
+                                    if (opened.HasValue && deletedRobloxLogStarts.Count < 500) deletedRobloxLogStarts.Add(opened.Value);
+                                }
                                 else if (Parsers.IsJumpListName(rec.Name)) jumpListDeletes.Add(rec.Time.Value);
                                 else if (rec.Time.Value > weekAgo && (rec.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || rec.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
                                 {

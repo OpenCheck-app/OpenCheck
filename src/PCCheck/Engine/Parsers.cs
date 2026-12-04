@@ -256,7 +256,7 @@ namespace PCCheck.Engine
             var slack = TimeSpan.FromMinutes(2);
             foreach (var s in sessions)
             {
-                var end = s.End ?? s.Start;
+                var end = s.Last;
                 if (t >= s.Start - slack && t <= end + slack) links.Add(new GameLink { Session = s, How = "during" });
             }
             if (links.Count == 0)
@@ -268,6 +268,43 @@ namespace PCCheck.Engine
         }
 
         /// <summary>Program start times in [from, to] that no log file's (created, last written) span covers, with 5 minutes of slack.</summary>
+        static readonly Regex RobloxLogNameTime = new Regex(@"_(\d{8}T\d{6})Z_", RegexOptions.Compiled);
+
+        /// <summary>When Roblox opened, from its log file's name ("0.701.0.7010812_20261204T033514Z_Player_9E3F4_last.log"), as local time.</summary>
+        public static DateTime? RobloxLogNameStart(string name)
+        {
+            if (!IsRobloxLogName(name)) return null;
+            var m = RobloxLogNameTime.Match(name);
+            DateTime t;
+            if (!m.Success || !DateTime.TryParseExact(m.Groups[1].Value, "yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out t)) return null;
+            return t.ToLocalTime();
+        }
+
+        /// <summary>
+        /// Roblox sessions whose log is gone: times Roblox opened (from Prefetch and deleted log names) that no
+        /// remaining log covers. Each one lasts until the next start, at most an hour, for lining up cheat runs.
+        /// </summary>
+        public static List<RobloxSession> LostRobloxSessions(IEnumerable<DateTime> starts, IList<RobloxSession> known, DateTime from, DateTime to)
+        {
+            var slack = TimeSpan.FromMinutes(5);
+            var times = starts.Where(t => t >= from && t <= to)
+                              .Where(t => !known.Any(s => t >= s.Start - slack && t <= (s.End ?? s.Start) + slack))
+                              .OrderBy(t => t).ToList();
+            var merged = new List<DateTime>();
+            foreach (var t in times) if (merged.Count == 0 || t - merged[merged.Count - 1] > TimeSpan.FromMinutes(2)) merged.Add(t);
+            var list = new List<RobloxSession>();
+            for (int i = 0; i < merged.Count; i++)
+            {
+                var until = merged[i].AddHours(1);
+                if (i + 1 < merged.Count && merged[i + 1] < until) until = merged[i + 1];
+                var nextKnown = known.Where(s => s.Start > merged[i]).Select(s => (DateTime?)s.Start).Min();
+                if (nextKnown.HasValue && nextKnown.Value < until) until = nextKnown.Value;
+                list.Add(new RobloxSession { Lost = true, Start = merged[i], Until = until, NoLeave = true });
+            }
+            return list;
+        }
+
         public static List<DateTime> UncoveredStarts(IEnumerable<DateTime> starts, IList<Tuple<DateTime, DateTime>> logSpans, DateTime from, DateTime to)
         {
             var slack = TimeSpan.FromMinutes(5);
@@ -311,7 +348,7 @@ namespace PCCheck.Engine
                 var down = ordered[i].Item1;
                 var up = ordered.Skip(i + 1).FirstOrDefault(e => e.Item2);
                 if (up == null || up.Item1 - down > maxGap) continue; // long outages are normal internet problems
-                var s = sessions.FirstOrDefault(x => down >= x.Start && down <= (x.End ?? x.Start));
+                var s = sessions.FirstOrDefault(x => down >= x.Start && down <= x.Last);
                 if (s != null) result.Add(Tuple.Create(down, s));
             }
             return result;

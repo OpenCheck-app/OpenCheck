@@ -160,7 +160,7 @@ namespace PCCheck.Engine
 
             var drops = Parsers.DropsDuringGames(events, sessions, TimeSpan.FromMinutes(3));
             if (drops.Count < 3) return;   // the odd Wi-Fi hiccup is normal
-            var places = drops.Select(d => d.Item2.PlaceId).Distinct().Take(3).Select(p => "place " + p);
+            var places = drops.Select(d => d.Item2.Lost ? "a game whose log was deleted" : "place " + d.Item2.PlaceId).Distinct().Take(3);
             Add(Simple("Internet cut out " + drops.Count + " times during Roblox games", "Lag switch", Severity.Medium, Evidence.LagSwitch, Groups.Network, drops.Max(d => d.Item1),
                 string.Join(", ", places), "Network history + Roblox logs",
                 "The connection dropped and came back within a few minutes " + drops.Count + " times while Roblox games were open (last 14 days). Lag switches, macros that turn the network off and physical switches on the cable all look like this. Weak Wi-Fi can too, so ask about it and compare with VODs."));

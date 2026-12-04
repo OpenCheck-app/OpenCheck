@@ -55,9 +55,9 @@ namespace PCCheck.Engine
 
             foreach (var kv in seen.OrderByDescending(x => x.Value).Take(8))
             {
-                var game = sessions.FirstOrDefault(x => kv.Value >= x.Start && kv.Value <= (x.End ?? x.Start));
+                var game = sessions.FirstOrDefault(x => kv.Value >= x.Start && kv.Value <= x.Last);
                 var f = Simple("USB drive plugged in", "USB drive", Severity.Info, Evidence.Context, Groups.Context, kv.Value, kv.Key, "Windows device history",
-                    "Last connected " + kv.Value.ToString("g") + (game != null ? ", while Roblox place " + game.PlaceId + " was open" : "") +
+                    "Last connected " + kv.Value.ToString("g") + (game != null ? ", while " + game.Where + " was open" : "") +
                     ". Cheats can be run from a USB stick so fewer traces stay on the PC. Plugging one in is normal, so this is context only.");
                 if (game != null) f.Games.Add(new GameLink { Session = game, How = "during" });
                 Add(f);
@@ -86,11 +86,11 @@ namespace PCCheck.Engine
                 if (!notConnected && !onRemovable) continue;
                 if (matcher.MatchName(path) != null) continue;   // already listed by name
 
-                var game = sessions.FirstOrDefault(x => run.Item2 >= x.Start.AddMinutes(-5) && run.Item2 <= (x.End ?? x.Start).AddMinutes(5));
+                var game = sessions.FirstOrDefault(x => run.Item2 >= x.Start.AddMinutes(-5) && run.Item2 <= x.Last.AddMinutes(5));
                 var f = Simple(game != null ? "Program ran from a USB drive during a Roblox game" : "Program ran from a USB or external drive",
                     "USB program", game != null ? Severity.Medium : Severity.Info, Evidence.Ran, game != null ? Groups.Cheat : Groups.Context, run.Item2, path, "BAM",
                     (notConnected ? "This drive isn't connected now. " : "This is a removable drive. ") +
-                    (game != null ? "It ran while Roblox place " + game.PlaceId + " was open. Running a cheat from a USB stick keeps it off the PC, so ask what this was."
+                    (game != null ? "It ran while " + game.Where + " was open. Running a cheat from a USB stick keeps it off the PC, so ask what this was."
                                   : "Listed so staff know programs were run from outside the PC."));
                 f.RunTimes.Add(run.Item2);
                 if (game != null) f.Games.Add(new GameLink { Session = game, How = "during" });

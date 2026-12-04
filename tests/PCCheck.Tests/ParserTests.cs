@@ -616,6 +616,31 @@ namespace PCCheck.Tests
             Assert.Empty(Parsers.ParseRobloxLog(new[] { "", "hello", "! Joining game 'x' place abc", null }, null));
             Assert.Null(Parsers.RobloxLogTime("not a time"));
         }
+
+        [Fact]
+        public void Deleted_log_names_still_say_when_Roblox_opened()
+        {
+            var t = Parsers.RobloxLogNameStart("0.701.0.7010812_20261204T033514Z_Player_9E3F4_last.log");
+            Assert.Equal(new DateTime(2026, 12, 4, 3, 35, 14, DateTimeKind.Utc).ToLocalTime(), t);
+            Assert.Null(Parsers.RobloxLogNameStart("notes.log"));
+            Assert.Null(Parsers.RobloxLogNameStart("x_Player_y.log"));
+        }
+
+        [Fact]
+        public void Roblox_starts_without_a_log_become_unknown_games()
+        {
+            var now = new DateTime(2026, 12, 4, 12, 0, 0);
+            var known = new List<RobloxSession> { new RobloxSession { PlaceId = 5, Start = now.AddHours(-2), End = now.AddHours(-1) } };
+            var starts = new[] { now.AddHours(-2).AddMinutes(1), now.AddHours(-5), now.AddHours(-5).AddMinutes(1), now.AddHours(-4.5), now.AddDays(-30) };
+            var lost = Parsers.LostRobloxSessions(starts, known, now.AddDays(-7), now);
+            Assert.Equal(2, lost.Count);                                   // covered start skipped, near-duplicate merged, too-old dropped
+            Assert.All(lost, s => Assert.True(s.Lost));
+            Assert.Equal(now.AddHours(-5), lost[0].Start);
+            Assert.Equal(now.AddHours(-4.5), lost[0].Until);              // ends at the next start
+            Assert.Equal(now.AddHours(-3.5), lost[1].Until);              // at most an hour
+            Assert.Contains("unknown", lost[0].Where);
+            Assert.Single(Parsers.GamesAround(now.AddHours(-4.8), lost));  // a cheat run then lines up with it
+        }
     }
 
     public class MissingLogTests

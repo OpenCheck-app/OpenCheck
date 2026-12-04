@@ -263,6 +263,7 @@ dialog .f{gap:10px}
 .act .note button{margin-left:auto}
 .privacy{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
 .tabs.views{margin-left:18px;flex:none}
+#gameRows small.lost{display:block;margin-top:3px;color:var(--muted);font-size:12.5px;font-weight:400}
 .tabs button{white-space:nowrap}
 @media (max-width:1100px){.topbar .lockup{display:none}.tabs.views{margin-left:0}}
 .games .tablehead,.games .arow{grid-template-columns:minmax(0,1fr) 160px 90px minmax(0,1.2fr)}
@@ -395,7 +396,7 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
       </div>
       <div class="rep" id="gamesPage" hidden>
         <section class="act games">
-          <div class="sechead"><h2>Recent Roblox games</h2><span>From Roblox's own logs, newest first</span><span class="grow"></span>
+          <div class="sechead"><h2>Recent Roblox games</h2><span>From Roblox's logs and Windows' own records, newest first</span><span class="grow"></span>
             <div class="tools"><div class="tabs" id="gameTabs" role="group" aria-label="Show"></div></div>
           </div>
           <div class="card">
@@ -1058,10 +1059,10 @@ let gameFilter = "all";
 function gameRows(){
   const cheats = groups.filter(g => g.group === "cheat");
   return (report.games || []).map(s => {
-    const start = date(s.start), end = date(s.end) || (s.open ? new Date(report.finished) : null);
+    const start = date(s.start), end = date(s.end) || (s.open ? new Date(report.finished) : null) || date(s.until);
     const during = [];
     for (const g of cheats){
-      const linked = g.games.has(String(s.placeId));
+      const linked = !s.lost && g.games.has(String(s.placeId));   // a deleted log has no place to match on, only times
       const ran = start && [...g.times].map(date).some(d => d && d >= new Date(+start - 5 * 6e4) && d <= (end || new Date(+start + 3 * 36e5)));
       if (linked || ran) during.push(g.name);
     }
@@ -1082,17 +1083,19 @@ function renderGames(){
   const box = $("gameRows"); box.textContent = "";
   const test = GAME_FILTERS.find(f => f[0] === gameFilter)[2];
   const shown = rows.filter(test);
-  if (!shown.length){ box.append(el("div", "emptyrow", rows.length ? "No games match." : (((report && report.findings) || []).some(f => /roblox logs deleted/i.test(f.name || "")) ? "No Roblox games could be read, because Roblox's logs were deleted (see Roblox logs deleted in the report). Games played before the deletion can't be shown, which is worth asking about." : "No Roblox games were found in Roblox's logs. If they play Roblox on this PC, the logs may have been deleted, which is worth asking about."))); return; }
+  if (!shown.length){ box.append(el("div", "emptyrow", rows.length ? "No games match." : (((report && report.findings) || []).some(f => /roblox logs deleted/i.test(f.name || "")) ? "No Roblox games could be read, because Roblox's logs were deleted (see Roblox logs deleted in the report), and Windows has no record of when Roblox was opened either. That's worth asking about." : "No Roblox games were found in Roblox's logs. If they play Roblox on this PC, the logs may have been deleted, which is worth asking about."))); return; }
   for (const x of shown){
     const r = el("div", "arow" + (x.during.length || x.anticheat ? " flagged" : ""));
-    const g = el("div"); const nm = el("b", null, "Place " + x.s.placeId); nm.append(placeBtn(x.s.placeId)); g.append(nm);
-    const mins = x.start && x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : null;
+    const g = el("div");
+    if (x.s.lost){ g.append(el("b", null, "Unknown game"), el("small", "lost", "Log deleted. Roblox opened at this time.")); }
+    else { const nm = el("b", null, "Place " + x.s.placeId); nm.append(placeBtn(x.s.placeId)); g.append(nm); }
+    const mins = !x.s.lost && x.start && x.end ? Math.max(1, Math.round((x.end - x.start) / 6e4)) : null;
     const st = el("span", "st");
     if (x.during.length) st.append(el("span", "chip del", "Cheat running: " + x.during.slice(0, 3).join(", ")));
     if (x.anticheat) st.append(el("span", "chip list", "Kicked by Roblox anti-cheat (268)"));
     else if (x.kicked) st.append(el("span", "chip del", "Kicked: " + String(x.s.kick).slice(0, 60)));
     if (!x.during.length && !x.kicked) st.append(el("span", "chip", "Nothing found"));
-    r.append(g, el("span", "tm", x.start ? fmt(x.start) : "Unknown"), el("span", "tm", mins ? (mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min") : (x.s.open ? "Still open" : "")), st);
+    r.append(g, el("span", "tm", x.start ? fmt(x.start) : "Unknown"), el("span", "tm", mins ? (mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min") : (x.s.lost ? "Unknown" : x.s.open ? "Still open" : "")), st);
     box.append(r);
   }
 }
