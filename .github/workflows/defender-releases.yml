@@ -6,6 +6,12 @@ name: Defender check of published releases
 
 on:
   workflow_dispatch:
+    inputs:
+      tags:
+        description: "Release tags to check, separated by spaces"
+        default: "v2.0.3 v2.0.4"
+  pull_request:
+    paths: [".github/workflows/defender-releases.yml"]
 
 permissions:
   contents: read
@@ -31,25 +37,20 @@ jobs:
           Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMEngineVersion | Out-Host
           Get-MpPreference | Format-List MAPSReporting, SubmitSamplesConsent, CloudBlockLevel, DisableBlockAtFirstSeen, DisableRealtimeMonitoring | Out-Host
 
-          $tags = @("v1.0.0", "v1.0.1", "v1.0.2", "v1.0.3", "v1.0.4,")
-          foreach ($t in $tags) {
+          $tags = "${{ github.event.inputs.tags }}"
+          if (-not $tags) { $tags = "v2.0.3 v2.0.4" }
+          foreach ($t in $tags.Split(" ", [StringSplitOptions]::RemoveEmptyEntries)) {
             $dir = Join-Path $env:RUNNER_TEMP ("r_" + ($t -replace '[^0-9a-z.]', ''))
             New-Item -ItemType Directory -Force $dir | Out-Null
-            $url = "https://github.com/${{ github.repository }}/releases/download/$([uri]::EscapeDataString($t))/Lucid.zip"
-            $zip = Join-Path $dir "Lucid.zip"
-            try { Invoke-WebRequest $url -OutFile $zip -ErrorAction Stop } catch { "$t download failed"; continue }
-            Set-Content -Path "${zip}:Zone.Identifier" -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$url"
-            Expand-Archive $zip -DestinationPath (Join-Path $dir "x") -Force
-            $exe = Get-ChildItem (Join-Path $dir "x") -Recurse -Filter Lucid.exe | Select-Object -First 1
-            Set-Content -Path "$($exe.FullName):Zone.Identifier" -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$url"
-            $res = @()
-            foreach ($f in @($zip, $exe.FullName)) {
-              & $mp -Scan -ScanType 3 -File $f | Out-Null
-              $code = $LASTEXITCODE
-              try { [IO.File]::ReadAllBytes($f) | Out-Null; $open = "opened" } catch { $open = "BLOCKED on open" }
-              $res += "$([IO.Path]::GetFileName($f)): scan=$(if ($code -eq 0) {'clean'} elseif ($code -eq 2) {'FLAGGED'} else {"error $code"}), $open"
-            }
-            "$t  " + ($res -join "  |  ")
+            $url = "https://github.com/${{ github.repository }}/releases/download/$([uri]::EscapeDataString($t))/Lucid.exe"
+            $exe = Join-Path $dir "Lucid.exe"
+            try { Invoke-WebRequest $url -OutFile $exe -ErrorAction Stop } catch { "$t download failed"; continue }
+            Set-Content -Path "${exe}:Zone.Identifier" -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://lucid-ac.github.io/"
+            & $mp -Scan -ScanType 3 -File $exe | Out-Null
+            $code = $LASTEXITCODE
+            Start-Sleep 15
+            $gone = -not (Test-Path $exe)
+            "$t  scan=$(if ($code -eq 0) {'clean'} elseif ($code -eq 2) {'FLAGGED'} else {"error $code"})$(if ($gone) {', REMOVED by Defender'})"
           }
           Start-Sleep 20
           "--- Detections ---"
