@@ -43,7 +43,7 @@ code{font-family:var(--mono);font-size:12.5px}
 .stage{position:relative;overflow:hidden;display:flex;flex-direction:column;padding:32px 34px 22px;background:var(--stage);border-right:1px solid var(--line)}
 .stage::before{content:"";position:absolute;inset:auto -30% -30% -30%;height:70%;background:radial-gradient(closest-side,rgba(124,58,237,.16),transparent);pointer-events:none}
 .stage > *{position:relative}
-.lockup{display:block;filter:drop-shadow(0 0 10px rgba(124,58,237,.35))}
+.lockup{display:block}
 .figure{flex:1;min-height:0;display:grid;place-items:center;margin:22px 0 14px}
 .figure canvas{display:block}
 .stage .scanstat{margin-bottom:18px}
@@ -131,7 +131,7 @@ dialog .f{gap:10px}
 .areas li.hit .d{color:var(--flag);font-weight:600} .areas li.warn .d{color:var(--review);font-weight:600}
 
 /* ---------- report: one roomy page ---------- */
-.topbar{flex:none;display:flex;align-items:center;gap:14px;height:72px;padding:0 32px;border-bottom:1px solid var(--line);background:rgba(5,6,8,.85);backdrop-filter:blur(12px)}
+.topbar{flex:none;display:flex;align-items:center;gap:14px;height:72px;padding:0 32px;border-bottom:1px solid var(--line);background:rgba(5,6,8,.96)}
 .topbar .grow{flex:1}
 .rep{width:min(1100px,100% - 64px);margin:0 auto;padding:32px 0 56px;display:grid;gap:28px}
 .rep > *{animation:enter .5s var(--ease) both}
