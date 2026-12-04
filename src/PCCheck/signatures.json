@@ -1182,7 +1182,7 @@
       ],
       "strict": false,
       "folders": [],
-      "note": "Changes the serial numbers or network ID a PC reports, usually to get around a ban. OpenCheck's PC ID is built from hardware models, not serials, so a spoofer doesn't change it."
+      "note": "Changes the serial numbers or network ID a PC reports, usually to get around a ban. Lucid's PC ID is built from hardware models, not serials, so a spoofer doesn't change it."
     },
     {
       "name": "RAM disk tool",
