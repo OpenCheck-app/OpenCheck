@@ -412,8 +412,8 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
 <script>
 "use strict";
 /* ---------- dot-matrix art: the logo and the figure, drawn and animated on canvas ---------- */
-const LOCK_GRID = ["0H0H0u3c", "0z3c0H0g3c0m3c", "03d0t3c0H0g3c0m3c", "03e0s3c0H0g3c0m3c", "03e0s3c0H0h3a0n3c", "03e0s3c0H0y3c", "03e0s3c0H0y3c", "03e0e2b0j3c0H30s30c3c", "03e0d2d0i3c0k3c0e3c0d3h0b3c0e3f03c", "03e0d2e0h3c0k3c0e3c0c3j0a3c0d3l", "03e0d2e0h3c0k3c0e3c0b3k0a3c0c3m", "03e0d2e0h3c0k3c0e3c0a3d0d3a0b3c0b3d0c3e", "03e0d2d0i3c0k3c0e3c0a3c0j3c0b3c0e3d", "03e0s3c0k3c0e3c0a3c0j3c0a3c0g3c", "03e0s3c0k3c0e3c03c0k3c0a3c0g3c", "03e0s3c0k3c0e3c03c0k3c0a3c0g3c", "03e0s3c0k3c0e3c03c0k3c0a3c0g3c", "03e0s3c0k3c0e3c0a3b0k3c0a3c0g3c", "03r0f3c0k3c0e3c0a3c0j3c0a3d0f3c", "0a3r0e3c0k3d0c3c0b3d0d3a0b3c0b3c0e3d", "0a3r0e3n0a3k0c3k0a3c0b3n", "0b3q0e3n0b3i0e3j0a3c0c3m", "0c3p0e3n0c3g0g3h0b3c0d3l", "0e3n0e3m0e3d0k3d0e3b0f3d0b3b"];
-const CHAR_GRID = ["0H0H0n", "0H0H0n", "0v2a3a2e3b2a10H0j", "0s232a0l2b32a0H0f", "0q2320e1d0i2a32a0H0b", "0o2320c2a3j2b0f23210H", "0n2a0b2a3s20e2320F", "0m320a23y210c2320D", "0l320a23C20c2320B", "0k2a0a23F20c2a0A", "0j2a0a23H320b2320y", "0j30a23H3c20b2a0x", "0i20a23H3f0b2a0w", "0h2a0a3H3h20a230v", "0h30a23H3i20a230u", "0g2a0a3H3k20a230t", "0g30a23H3l20a230s", "0f120a3H3n20a230r", "0f20a23H3o20a2a0q", "0f30a3H3q20a2a0p", "0e2a023H3n2c10a30p", "0e30a23H3i2i0b30o", "0e30a3H3g2m0a2a0n", "0d2a023H3b2s0a30n", "0d20a23H2v0a2a0m", "0d30a3D2B0a2a0l", "0d20a3y2G10a30l", "0c12013u2j1a2v12a0a2a0k", "0c2a023q2n102f12n101a0a20k", "0c20a23l2s0b2e02f12g0a10a20k", "0c30a23h2w0b2d10a2e012f0a10a120j", "0c30a3e2A0c2c10a12d0a12b1b0b10a30j", "0c20a32F0c2c10b12c0b1e0b10a2a0i", "0b2a012F10c12b0d21b0b1e0f20i", "0b2a012F102a012b0a20a1c0c1d0c10a30i", "0b20a2G0a2a0a21a0a320a1b0c1d0f2a0h", "0b20a2G0a230a1b0a3a0a1b0d1c0f120h", "0b30a2E1a0a3a0a1a0a13a0b1a0d1c0g30h", "0b30a2z1f0a3a0b10a23a20a1a0a20a1a0i30h", "0b20a2v1i0a23a20a10a23b0e30m20h", "0b20a2q1n0a23a20a10a3c20d30h10c2a0g", "0a120a2n1q0a3b20c13c20d310g20c120g", "0a2a012h1v0b3c0c23d0c1320g20d20g", "0a21012e1y0b23b0c3e0c2a0h30d20g", "0a21012a1B0e230b13e0e10g30d30g", "0a20a1B0e20f23e20d30f130d30g", "0a20a1x0h2a0a320b3f20d20f230d30g", "0a30a1t0l320a3a0a23f20d20f230d30g", "0a30a1o0p230b3a0a3g20a1a020f2a0d30g", "0a30a1k0t2a0b3a023h0a20a20f3210c30g", "0a30a1e0z10c3a23i0a10a20f3210c30g", "0a30a1c0G3l0d210e3210c20g", "0a30H0c23l0d310e2a10c20g", "0a30H0c3m0d320d2b10b120g", "0a30H0b23m0c2320d21210b2a0g", "0a30F20c3n2a0a3a20d30210b20h", "0a30E23a2a3o23d20d30210b30h", "0a30E3z20d20210b20h", "0a30D23z0d2a0210a2a0h", "0a30D3z20d20a20b20i", "0a30C23z0e30a20b30i", "0a30g20t3z20e20a20a2a0i", "0a30g20s23z0e2a0a20a30j", "0a30g30s3z202a0b20b30a20j", "0a30f230r23y20a310b30b3020k", "0a30f230q23z0a2310a2a0b3020k", "0a30f320q3z0a2b10a210b2a0l", "0a30e12a0p23o20d23b20a3020b30c320l", "0a30e2b0h20f3q2d3b20a2a020a2a0c20m", "0a30e3120g230f3x20a2a0a20a30s", "0a30e32a0g3a0f3f023n20a2a0b302a0s", "0a30d2c0f3230f3e20c23j20a2a0c3030t", "0a30d2020f2a030c10a1a2a3a0a20d2a3c2a0b2a0d32a0t", "0a20d3020e2a0a30b2a0f20a3a210k2a0e3a0u", "0a20d2030d230b30b30b2b0c2a01232a10d2c0f320u", "0a20c2a030d30c30a2a023d20a230d2b3b2a0i20v", "0a2a0b30a20c320c30230a3f20a230H0j", "0a120b30120b2a0d3032023h0a2a0H0i", "0b20a2a02a0a2a0e3230a3i20a2a0H0h", "0b30a20a20a2a0f3230a3j20a30H0h", "0b30a30a302a0f12b023k20a30H0g", "0b30a20a2a30i21023l0a2a0H0f", "0b202a02a30j20a3m20a30H0f", "0b2130a3a0k30a3n20a30H0e", "0b23202320k20a3o0a2a0H0d", "0b130a20l12023o20a30H0d", "0c20o2a023j23d202a0H0c", "0t20a3k2a3d0a2a0H0b", "0t30a3l03d20a30H0b", "0t30a3l023d0a2a0H0a", "0t20a3l103d20a30H0a", "0s12023l2023d0a2a0H0", "0s2a023l2013d20a30H0", "0s21023m0a3e202a0H", "0s20a3n0a3f0a30H", "0s30a3n0a23e202a0G", "0s30a3n2023f0a30G", "0s30a3n2023f202a0F", "0s2013o0a3g0a30F", "0r2a023o0a3g102a0E", "0r2a023n20a3h0a30E", "0r20a23k20d3h0a2a0D", "0r20a3h2a0d2a3i20a30D", "0r30a3e2a0e23m0a2a0C", "0r30a3b20e2a013n20a20C", "0r20a20e23b2013o0a20C", "0r20d2b023b20a3o20120B", "0q120c13a2023c0a3p0a30B", "0q23b2013a2023c0a3p202a0A", "0u2013a2023c0a3q0a30A", "0t12013a2023c0a3q0a2a0z", "0t12013a2013c0a3q20a20z", "0u2013a2013c0a3r0a30z", "0u2013a20a3c0a23q202a0y", "0u2013b0a3c20a3r0a30y", "0u2013b0a3d0a23q0a20y", "0u2013b0a23d0a23p202a0x", "0u2013b2023d20a3q0a30x", "0u2013c0a3e20a3m2a0b20x", "0u2013c2023e20a3h2a0f2a0w", "0u2013d0a3f0b3c210i2b0w", "0u2013d20a3f0q120x", "0u2013e0a23f0q30x", "0u2013e20a3f0q30x", "0u2013b2a0c23d20q20x", "0u20a10h23b20r20x", "0u20l3a20s20x", "0u312a320g230t20x", "0u2b0a20D20x", "0z30D30x", "0z2a0C30x", "0A20C30x", "0A30C30x", "0A210B30x", "0A120B30x", "0B20B30x", "0B30B20x", "0B30B2a0w", "0B30B120w", "0B30C30w", "0B20C30w", "0A2a0C2a0v", "0A20E30v", "0A30E20v", "0z2a0E2a0u", "0z20G30u", "0z30G2a0t", "0z20H30t", "0y2a0H2a0s", "0y2a0H030s", "0y210H02a0r", "0y2a0H02a0r", "0y2a0H0a20r", "0z20H0a30r", "0z30H0a30r", "0z2a0H020r", "0A30H120r", "0A210G2a0r", "0A120G20s", "0B20G30s", "0B30G30s", "0B30G20s", "0B20F120s", "0B20G20s", "0A2a0G2a0r", "0A20H030r", "0A30H0a30q", "0A30H0a2a0p", "0z2a0H0b30p", "0z210H0b20p", "0z30H0c210o", "0z20H0c2a0o", "0y2a0H0c120o", "0y30H0e20o", "0y20H0e20o", "0x2a0H0e20o", "0x30H0f20o", "0w2a0H0f30o", "0w20H0g30o", "0w20H0g30o", "0v2a0H0g3012b3c2a0d", "0v30H0h2c10e2a0c", "0u2a0H0t2a0b", "0u30H0v2a0a", "0u20H0w20a", "0t210H0w30a", "0t30H0x20a", "0s2a0H0x210", "0s30H0y210", "0r2a0H0y210", "0r30H0z20a", "0q2a0H0z30a", "0q30H0A30a", "0p2a0H0z2a0a", "0q2c0H0w30b", "0t23a2b10H0p2a0b", "0x2c3H3p0c", "0H0H0n"];
+const LOCK_GRID = ["0A3b0H0k3a0n3c", "3d0v3c0H0h3d0m3c", "3e0u3c0H0i3c0m3c", "3e0u3c0H0A3c", "3e0u3c0H0A3c", "3e0d2e0j3c0k3c0f3c0d3i0b3c0d3l", "3e0d2e0j3c0k3c0f3c0b3l0a3c0b3n", "3e0d2e0j3c0k3c0f3c0a3d0e30c3c0a3d0e3d", "3e0u3c0k3c0f3c03c0l3c0a3c0g3c", "3e0u3c0k3c0f3c03c0l3c0a3c0h3b", "3e0u3c0k3c0f3c03c0l3c0a3c0g3c", "3s0g3c0l3c0d3c0b3c0k3c0a3d0e3d", "03s0f3n0a3l0c3l0a3c0b3n", "0a3r0f3n0b3j0e3j0b3c0c3m"];
+const CHAR_GRID = ["0q2e", "0l2f0a2i", "0j2e3h2c102d", "0h2a023s2a02c", "0f2c3y2d", "0f2023C2c", "0e2b3E2a02a", "0d2b3H202a", "0c2a03H3a2a02a", "0c2023F2f02a", "0b2a03z2n02a", "0b2013s2t1a02a", "0b2023k2j0a2c012c12d10102", "0b203e2q0b2b0a12b0a12b10c2", "0a1212v10201210201210b1c0c2", "0a2012v0230a10a3201a0b1c0c2a", "0a202t1b03a201023a201020i2", "0a202l1i0a3a20b3c0b320d20b2", "0a202e1o0b2b0a23c0b210d30b2", "0a201q0e202a023d10b20d30b21", "0a201i0l2a02323e201020c2310a2", "01a01b0v3h20b20c2120a2", "0210y23h20b30c2020a2", "0210u3a23l23a0c20202a", "020u3r20b2a1a02", "020e20m3s0c2020a2", "020d2a0l23q2020a2a0202", "0210c320k23q2b30a20a2b", "01a0c320d2a0d3k23d2b0202a0a2", "0a20b2a0d2b0c23c2c3g202a0a2b", "0a20b2a0c2a020a20a102a02c012b02b0c32", "0a20a2020b2a0a202023c202a02a12d0e2", "0a20a20202a0b23a023f2b", "0a20202c0c2b03h202", "0a12a0320f2a03i2b", "0b202a0g2023j202", "0n203h23b202a", "0m2a03h2a3b202", "0m2013h203c2b", "0m2023i023c202", "0m203j203d2b", "0m203j203e2b", "0m213e2b02b3f02", "0l20232a0a2a3023j2a", "0l2b013203b023j202", "0l202023203b023k02a", "0n2023203b023l02", "0n2023a03b203l202", "0n2023a023c023k02", "0n2023b023c2a3e2c0a2a", "0n2023c023c2b0i2", "0n2013a2b023c0k2a", "0n202b0d2320l2a", "0n2b020t2a", "0r2a0s2a", "0s20s21", "0s20s2a", "0s210s2", "0s20t2a", "0r2a0u2", "0r20w2", "0q2a0w2a", "0q2a0x2", "0q2a0y2", "0r2a0w12", "0s20w2", "0s20w2", "0s20w2", "0s20w2a", "0r2a0y2", "0r20z2a", "0q2a0A2", "0q20B2", "0p2a0B2", "0p20C202a1b2", "0o20H0c2a", "0n20H0f2", "0m2a0H0f2", "0m20H0g2", "0l20H0h2", "0k2d10H0b2a", "0o12a12H2a"];
 const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PALETTE = ["#F2F4F8", "#F2F4F8", "#9CC2FF", "#F9A8D4", "#FDE68A", "#A5F3FC", "#C4B5FD"];
 function unrle(rows){
@@ -430,89 +430,100 @@ function unrle(rows){
 let seed = 1337;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-class DotArt {
+/* Each filled cell of the art is a code character. The art types itself in line by line with a cursor,
+   then the characters keep scrolling down their columns and changing, like code running. */
+const GLYPHS = "01{}[]()<>;:=+-*/#$%&|!?_~^lucidLUCIDfnrtvx0101";
+const ASPECT = 1.7;   // code characters are taller than they are wide
+class CodeArt {
   constructor(canvas, grid, o){
     this.c = canvas; this.ctx = canvas.getContext("2d");
     this.rows = grid.length; this.cols = Math.max(...grid.map(r => r.length));
-    this.o = Object.assign({ mode: "write", speed: 70, special: "#FFFFFF" }, o);
-    this.dots = [];
-    grid.forEach((row, r) => { for (let c = 0; c < row.length; c++){ const v = +row[c]; if (v) this.dots.push({ r, c, v, col: PALETTE[(rand() * PALETTE.length) | 0], ph: rand() * 6.28, sp: .6 + rand() * 1.4 }); } });
-    this.fill = -1; this.target = -1; this.cell = 2; this.lastNow = 0; this.restart();
+    this.o = Object.assign({ speed: 1200, white: false, glyphs: GLYPHS, block: .14 }, o);
+    const G = this.o.glyphs;
+    this.cells = [];
+    grid.forEach((row, r) => { for (let c = 0; c < row.length; c++){ const v = +row[c]; if (v) this.cells.push({ r, c, v, i: r * this.cols + c, col: (rand() * PALETTE.length) | 0, g: (rand() * G.length) | 0 }); } });
+    this.colSpeed = []; this.colOff = []; this.headSpeed = []; this.headOff = [];
+    for (let c = 0; c < this.cols; c++){ this.colSpeed.push(1.5 + rand() * 4); this.colOff.push(rand() * 100); this.headSpeed.push(4 + rand() * 10); this.headOff.push(rand() * this.rows * 2); }
+    this.fill = -1; this.target = -1; this.w = 3; this.lastNow = 0; this.restart();
   }
-  size(cell){
-    this.cell = cell; const dpr = window.devicePixelRatio || 1;
-    const w = Math.ceil(this.cols * cell), h = Math.ceil(this.rows * cell);
-    this.c.style.width = w + "px"; this.c.style.height = h + "px";
-    this.c.width = Math.ceil(w * dpr); this.c.height = Math.ceil(h * dpr);
+  size(w){
+    this.w = w; this.h = w * ASPECT; const dpr = window.devicePixelRatio || 1;
+    const W = Math.ceil(this.cols * w), H = Math.ceil(this.rows * this.h);
+    this.c.style.width = W + "px"; this.c.style.height = H + "px";
+    this.c.width = Math.ceil(W * dpr); this.c.height = Math.ceil(H * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // a sheet of every glyph in every colour, so each frame is just copies
+    const gw = Math.ceil(w * dpr), gh = Math.ceil(this.h * dpr), colors = PALETTE.concat(["#FFFFFF"]);
+    const G = this.o.glyphs;
+    const atlas = document.createElement("canvas"); atlas.width = gw * G.length; atlas.height = gh * colors.length;
+    const a = atlas.getContext("2d"); a.textAlign = "center"; a.textBaseline = "middle";
+    a.font = "700 " + Math.max(4, gh * .95) + "px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    colors.forEach((col, y) => { a.fillStyle = col; for (let x = 0; x < G.length; x++) a.fillText(G[x], x * gw + gw / 2, y * gh + gh / 2 + gh * .04); });
+    this.atlas = atlas; this.gw = gw; this.gh = gh; this.WHITE = PALETTE.length;
   }
-  fit(maxW, maxH){ this.size(Math.max(1, Math.min(maxW / this.cols, maxH / this.rows))); }
-  restart(delay){ this.t0 = performance.now() + (delay || 0); this.nextRewrite = this.t0 + 9000 + rand() * 3000; this.glitch = null; }
+  fit(maxW, maxH){ this.size(Math.max(1.5, Math.min(maxW / this.cols, maxH / (this.rows * ASPECT)))); }
+  restart(delay){ this.t0 = performance.now() + (delay || 0); }
   draw(now){
-    const ctx = this.ctx, cell = this.cell, o = this.o;
-    ctx.clearRect(0, 0, this.cols * cell, this.rows * cell);
-    // the fill glides toward the real progress instead of jumping
+    const ctx = this.ctx, w = this.w, h = this.h, o = this.o, total = this.rows * this.cols;
+    ctx.clearRect(0, 0, this.cols * w, this.rows * h);
     const dt = Math.min(.1, Math.max(0, (now - (this.lastNow || now)) / 1000)); this.lastNow = now;
     if (this.target < 0) this.fill = -1;
     else if (this.fill < 0 || REDUCED) this.fill = this.target;
     else this.fill += (this.target - this.fill) * Math.min(1, dt * 2.2);
-    const t = (now - this.t0) / 1000;
-    const span = o.mode === "write" ? this.cols : this.rows;
-    const head = REDUCED ? span + 99 : t * o.speed;           // the cursor: how far the art has been written
-    let rewrite = -1;
-    if (!REDUCED && head > span + 6 && o.mode === "write" && now > this.nextRewrite){   // every few seconds the cursor runs over it again
-      rewrite = (now - this.nextRewrite) / 1000 * o.speed * 1.4;
-      if (rewrite > span + 8){ this.nextRewrite = now + 9000 + rand() * 4000; rewrite = -1; }
-    }
-    if (!REDUCED && o.mode === "print" && this.fill < 0 && !this.glitch && rand() < .012 && head > span) this.glitch = { r: (rand() * this.rows) | 0, n: 2 + ((rand() * 5) | 0), dx: rand() < .5 ? -2 : 2, until: now + 110 };
-    if (this.glitch && now > this.glitch.until) this.glitch = null;
-    const dw = Math.max(1, cell * .42), dh = Math.max(1.2, cell * .82), ox = (cell - dw) / 2, oy = (cell - dh) / 2;
-    for (const d of this.dots){
-      const pos = o.mode === "write" ? d.c : d.r;
-      if (pos > head) continue;
-      const fresh = head - pos < 3 || (rewrite >= 0 && Math.abs(rewrite - pos) < 2.5);
-      if (rewrite >= 0 && Math.abs(rewrite - pos) < .6) d.col = PALETTE[(rand() * PALETTE.length) | 0];
-      let a = d.v === 1 ? .3 : d.v === 2 && o.mode === "print" ? .65 : 1;
-      if (!REDUCED) a *= .78 + .22 * Math.sin(now / 1000 * d.sp * 2 + d.ph);
-      if (this.fill >= 0){
-        // soft edge: dots fade in over a band of rows around the fill line, with a light shimmer at the edge
-        const above = ((this.rows - d.r) / this.rows - this.fill) * this.rows;   // rows above the line
-        const k = Math.max(0, Math.min(1, (above + 2) / 10));
-        a *= 1 - k * .8;
-        if (above > -3 && above < 3 && !REDUCED) a = Math.min(1, a + .35 * (1 - Math.abs(above) / 3));
+    const t = Math.max(0, (now - this.t0) / 1000), ts = now / 1000;
+    const typed = REDUCED ? total + 1 : t * o.speed;           // how many cells the cursor has typed so far
+    const G = this.o.glyphs, N = G.length, blk = this.o.block;
+    for (const d of this.cells){
+      if (d.i > typed) continue;
+      const justTyped = typed - d.i < this.cols * .6;
+      let g = d.g, col = d.col, a = d.v === 1 ? .38 : d.v === 2 ? .8 : .92;
+      if (!REDUCED){
+        // the code scrolls down each column, and a brighter "head" runs down it
+        g = (d.g + Math.floor(ts * this.colSpeed[d.c] + this.colOff[d.c]) - d.r * 7) % N; if (g < 0) g += N;
+        const head = (ts * this.headSpeed[d.c] + this.headOff[d.c]) % (this.rows * 2);
+        const k = head - d.r;
+        if (k >= 0 && k < 6){ a = Math.min(1, a + (1 - k / 6) * .5); if (k < 1) col = this.WHITE; }
+        else a *= .72;
       }
-      let x = d.c * cell + ox;
-      if (this.glitch && d.r >= this.glitch.r && d.r < this.glitch.r + this.glitch.n) x += this.glitch.dx * cell;
-      ctx.globalAlpha = fresh ? 1 : a;
-      ctx.fillStyle = fresh ? PALETTE[(rand() * PALETTE.length) | 0] : (d.v === 2 && o.mode === "write" ? o.special : d.col);
-      ctx.fillRect(x, d.r * cell + oy, dw, dh);
+      if (justTyped){ col = this.WHITE; a = 1; g = (rand() * N) | 0; }
+      if (o.white && d.v === 2){ col = this.WHITE; a = 1; }
+      if (this.fill >= 0){
+        const above = ((this.rows - d.r) / this.rows - this.fill) * this.rows;
+        const k2 = Math.max(0, Math.min(1, (above + 1) / 6));
+        a *= 1 - k2 * .82;
+        if (above > -2 && above < 2 && !REDUCED){ a = Math.min(1, a + .4 * (1 - Math.abs(above) / 2)); col = this.WHITE; }
+      }
+      // a faint solid block behind each character keeps the shape readable
+      if (blk > 0){ ctx.globalAlpha = blk * (d.v === 1 ? .5 : 1) * Math.min(1, a + .2); ctx.fillStyle = col === this.WHITE ? "#FFFFFF" : PALETTE[col]; ctx.fillRect(d.c * w + .3, d.r * h + .3, w - .6, h - .6); }
+      ctx.globalAlpha = a;
+      ctx.drawImage(this.atlas, g * this.gw, col * this.gh, this.gw, this.gh, d.c * w, d.r * h, w, h);
     }
     ctx.globalAlpha = 1;
     if (!REDUCED){
-      const cur = rewrite >= 0 ? rewrite : head;
-      const done = head > span + 1 && rewrite < 0;
-      if (!done || (Math.floor(now / 550) % 2 === 0)){
+      // the typing cursor, then a blinking one at the end
+      const done = typed > total;
+      const pos = Math.min(typed, total - 1), cr = Math.floor(pos / this.cols), cc = pos % this.cols;
+      if (!done || Math.floor(now / 550) % 2 === 0){
         ctx.fillStyle = "#C4B5FD"; ctx.shadowColor = "#8B5CF6"; ctx.shadowBlur = 10;
-        if (o.mode === "write") ctx.fillRect(Math.min(cur, span + 1) * cell, 0, Math.max(2, cell * .9), this.rows * cell);
-        else if (!done) ctx.fillRect(0, Math.min(cur, span) * cell, this.cols * cell, Math.max(1, cell * .35));
+        if (done) ctx.fillRect(this.cols * w - w * .9, (this.rows - 1) * h, w * .9, h);
+        else ctx.fillRect(cc * w, cr * h, Math.max(2, w * .9), h);
         ctx.shadowBlur = 0;
       }
       if (this.fill >= 0 && this.fill < .999){
-        // a soft glow at the fill line, fading out toward the sides
-        const y = (1 - this.fill) * this.rows * cell, w = this.cols * cell;
-        const g = ctx.createLinearGradient(0, 0, w, 0);
-        g.addColorStop(0, "rgba(139,92,246,0)"); g.addColorStop(.5, "rgba(180,198,255,.55)"); g.addColorStop(1, "rgba(139,92,246,0)");
-        ctx.fillStyle = g; ctx.shadowColor = "#7C3AED"; ctx.shadowBlur = 14;
-        ctx.fillRect(0, y - .5, w, 1); ctx.shadowBlur = 0;
+        const y = (1 - this.fill) * this.rows * h, W = this.cols * w;
+        const gr = ctx.createLinearGradient(0, 0, W, 0);
+        gr.addColorStop(0, "rgba(139,92,246,0)"); gr.addColorStop(.5, "rgba(180,198,255,.5)"); gr.addColorStop(1, "rgba(139,92,246,0)");
+        ctx.fillStyle = gr; ctx.shadowColor = "#7C3AED"; ctx.shadowBlur = 14; ctx.fillRect(0, y - .5, W, 1); ctx.shadowBlur = 0;
       }
     }
   }
 }
 const LOCK = unrle(LOCK_GRID);
-const lockArt = new DotArt(document.getElementById("lock"), LOCK, { speed: 64 });
-const lockArt2 = new DotArt(document.getElementById("lock2"), LOCK, { speed: 80 });
-const figArt = new DotArt(document.getElementById("fig"), unrle(CHAR_GRID), { mode: "print", speed: 150 });
-lockArt.size(3.1); lockArt2.size(1.75);
+const LOGO_GLYPHS = "#$%&@0B8DMWNQ{}[]<>=+*";
+const lockArt = new CodeArt(document.getElementById("lock"), LOCK, { speed: 1100, white: true, glyphs: LOGO_GLYPHS, block: .3 });
+const lockArt2 = new CodeArt(document.getElementById("lock2"), LOCK, { speed: 1400, white: true, glyphs: LOGO_GLYPHS, block: .35 });
+const figArt = new CodeArt(document.getElementById("fig"), unrle(CHAR_GRID), { speed: 2600, block: .16 });
+lockArt.size(3.1); lockArt2.size(2.1);
 const visible = (c) => c.offsetParent !== null;
 function fitFigure(){ const box = document.getElementById("figure"); if (visible(box)) figArt.fit(box.clientWidth, box.clientHeight); }
 window.addEventListener("resize", fitFigure);
