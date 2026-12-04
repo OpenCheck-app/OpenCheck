@@ -17,7 +17,7 @@
     <DebugType>none</DebugType>
 
     <!-- File properties shown in Windows (right-click > Properties > Details). -->
-    <Version>2.0.2</Version>
+    <Version>2.0.3</Version>
     <Product>Lucid</Product>
     <AssemblyTitle>Lucid</AssemblyTitle>
     <Description>Lucid: open-source, read-only cheat check for Roblox communities. Not affiliated with Roblox Corporation.</Description>
