@@ -146,6 +146,8 @@ namespace PCCheck.Engine
     public sealed class Report
     {
         public List<RobloxSession> Sessions = new List<RobloxSession>();
+        /// <summary>Programs that ran in the last 7 days. Shown on screen only: never copied, saved or covered by the report code.</summary>
+        public List<ActivityItem> Activity = new List<ActivityItem>();
         public string Verdict;          // flag, review, clean
         public string Who;
         public string Pc;

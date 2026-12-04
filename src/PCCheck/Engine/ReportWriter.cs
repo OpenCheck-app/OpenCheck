@@ -299,7 +299,21 @@ namespace PCCheck.Engine
                         { "note", f.Note },
                         { "cheat", f.IsCheat }
                     }).ToArray() },
-                { "reportCode", ReportCode(r) }
+                { "reportCode", ReportCode(r) },
+                // On screen only. Never part of the copied or saved report, and not covered by the report code.
+                { "activityDays", Scanner.ActivityDays },
+                { "activity", (r.Activity ?? new List<ActivityItem>()).Select(a => (object)new Dictionary<string, object>
+                    {
+                        { "name", a.Name },
+                        { "path", a.Path },
+                        { "lastRun", a.LastRun.HasValue ? a.LastRun.Value.ToString("o", CultureInfo.InvariantCulture) : null },
+                        { "runCount", a.RunCount },
+                        { "deleted", a.Deleted },
+                        { "deletedAt", a.DeletedAt.HasValue ? a.DeletedAt.Value.ToString("o", CultureInfo.InvariantCulture) : null },
+                        { "running", a.Running },
+                        { "cheat", a.OnCheatList },
+                        { "sources", a.Sources.ToArray() }
+                    }).ToArray() }
             };
         }
 

@@ -140,6 +140,8 @@ namespace PCCheck.Engine
             report.PcId = Parsers.PcIdFromHardware(pciIds);
             // Only cheats and tampering ever reach the report, whatever any check above produced.
             report.Findings = findings.Values.Where(ReportPolicy.Keep).ToList();
+            // Shown on screen only; never written into the copied or saved report.
+            try { report.Activity = FinishActivity(); } catch (Exception ex) { notes.Add("recent activity: " + ex.Message); }
             report.Notes = notes;
             if (!admin) notes.Add("Not run as administrator, so Prefetch, the drive change log and the Security log could not be read.");
             report.Verdict = Report.DecideVerdict(report.Findings);

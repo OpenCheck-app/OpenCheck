@@ -90,6 +90,7 @@ namespace PCCheck.Engine
             var jumpListDeletes = new List<DateTime>();
             var recycledRefs = new HashSet<long>();
             int programDeletesThisWeek = 0;
+            var deletedPrograms = new List<Tuple<string, long, DateTime>>();   // for the recent-activity list
             var weekAgo = DateTime.Now.AddDays(-7);
             DateTime? oldest = null;
 
@@ -152,7 +153,11 @@ namespace PCCheck.Engine
                                 else if (Parsers.IsRobloxLogName(rec.Name)) robloxLogDeletes.Add(rec.Time.Value);
                                 else if (Parsers.IsJumpListName(rec.Name)) jumpListDeletes.Add(rec.Time.Value);
                                 else if (rec.Time.Value > weekAgo && (rec.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || rec.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+                                {
                                     programDeletesThisWeek++;
+                                    if (deletedPrograms.Count < 400 && rec.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                        deletedPrograms.Add(Tuple.Create(rec.Name, rec.ParentRef, rec.Time.Value));
+                                }
                             }
 
                             bool isFolder = (rec.Attributes & 0x10) != 0;
@@ -185,6 +190,16 @@ namespace PCCheck.Engine
 
                 // Turn hits into findings, finding each parent folder's current path.
                 var parentCache = new Dictionary<long, string>();
+                foreach (var d in deletedPrograms)
+                {
+                    string dir;
+                    if (!parentCache.TryGetValue(d.Item2, out dir))
+                    {
+                        try { dir = Native.PathFromFileId(volume, d.Item2); } catch { dir = null; }
+                        parentCache[d.Item2] = dir;
+                    }
+                    NoteDeletedProgram(dir != null ? Path.Combine(dir, d.Item1) : d.Item1, d.Item3);
+                }
                 foreach (var h in hits.Values)
                 {
                     bool recycled = h.Evidence == Evidence.Renamed && recycledRefs.Contains(h.FileRef);

@@ -190,11 +190,14 @@ namespace PCCheck.Engine
                     {
                         if (p.Id == self) continue;
                         var sig = matcher.MatchName(p.ProcessName + ".exe");
-                        if (sig == null) continue;
                         string path = p.ProcessName + ".exe";
                         DateTime? started = null;
                         try { path = p.MainModule.FileName; } catch { }
                         try { started = p.StartTime; } catch { }
+                        // Recent activity: running programs that aren't part of Windows itself.
+                        if (path.IndexOf('\\') >= 0 && !path.StartsWith(windowsDir, StringComparison.OrdinalIgnoreCase))
+                            NoteActivity(path, started, "Running now", 0, true);
+                        if (sig == null) continue;
                         Add(FromSignature(sig, Evidence.Running, path, started, "Running process"));
                         if (sig.Severity >= Severity.Medium) running++;
                     }

@@ -336,6 +336,21 @@ namespace PCCheck.Tests
         }
 
         [Fact]
+        public void Recent_activity_never_leaves_the_screen()
+        {
+            var r = Big(2);
+            var item = new ActivityItem { Name = "privatestuff.exe", Path = @"~\Documents\privatestuff.exe", LastRun = DateTime.Now };
+            item.Sources.Add("BAM");
+            r.Activity.Add(item);
+            string code = ReportWriter.ReportCode(r);
+            Assert.DoesNotContain("privatestuff", ReportWriter.BuildDiscordText(r));
+            Assert.DoesNotContain("privatestuff", ReportWriter.BuildText(r));
+            Assert.DoesNotContain("privatestuff", ReportWriter.BuildHtml(r));
+            r.Activity.Clear();
+            Assert.Equal(code, ReportWriter.ReportCode(r));   // the report code doesn't cover it either
+        }
+
+        [Fact]
         public void Discord_text_fits_in_one_message()
         {
             string text = ReportWriter.BuildDiscordText(Big(200));
