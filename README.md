@@ -24,6 +24,7 @@ Lucid only reports cheats and tampering. Launchers (Bloxstrap, Fishstrap and oth
 - Windows Firewall's history of Roblox rules, for lag switches.
 - Hardware and drives: VMs, PCIe devices that could be DMA cards, and other drives with their own copy of Windows.
 - Lucid's own process, to make sure nothing was injected into it and it isn't running in a sandbox.
+- **Recent activity (on screen only):** programs that ran in the last 7 days, including ones deleted since, from Prefetch, BAM, UserAssist, running programs and the drive's change log. Staff see it live during the screenshare. It's never copied, saved or put in the report, and the report code doesn't cover it.
 - A **PC ID** made from hardware models (no serial numbers), so staff can tell if a different PC was checked.
 
 **What it never does**
@@ -32,7 +33,7 @@ Lucid only reports cheats and tampering. Launchers (Bloxstrap, Fishstrap and oth
 - Never reads passwords, browser history, Discord, photos or documents.
 - Never installs itself or keeps running after you close it.
 
-Automated tests check these promises on every build (see [SECURITY.md](SECURITY.md)). It asks for admin because Windows only lets admins **read** Prefetch, the change log and the Security event log. Your Windows user name is replaced with `~` in every path.
+Automated tests check these promises on every build (see [SECURITY.md](SECURITY.md)). It asks for admin because Windows only lets admins **read** Prefetch, the change log and the Security event log. The copied and saved report only lists cheats and tampering; your other programs only ever appear in the on-screen activity list. Your Windows user name is replaced with `~` in every path.
 
 ## For staff
 
