@@ -37,7 +37,7 @@ code{font-family:var(--mono);font-size:12.5px}
 @keyframes blink{50%{opacity:0}}
 
 /* ---------- start and scan: the stage on the left, the work on the right ---------- */
-.shell{display:grid;grid-template-columns:380px minmax(0,1fr);height:100vh}
+.shell{display:grid;grid-template-columns:380px minmax(0,1fr);height:calc(100vh / var(--z, 1))}
 .shell.wide{grid-template-columns:minmax(0,1fr)}
 .shell.wide .stage{display:none}
 .stage{position:relative;overflow:hidden;display:flex;flex-direction:column;padding:32px 34px 22px;background:var(--stage);border-right:1px solid var(--line)}
@@ -454,6 +454,7 @@ dialog .f{display:flex;justify-content:flex-end;padding:12px 24px 20px}
 /* ---------- dot-matrix art: the logo and the figure, drawn and animated on canvas ---------- */
 const LOCK_GRID = ["0A3b0H0k3a0n3c", "3d0v3c0H0h3d0m3c", "3e0u3c0H0i3c0m3c", "3e0u3c0H0A3c", "3e0u3c0H0A3c", "3e0d2e0j3c0k3c0f3c0d3i0b3c0d3l", "3e0d2e0j3c0k3c0f3c0b3l0a3c0b3n", "3e0d2e0j3c0k3c0f3c0a3d0e30c3c0a3d0e3d", "3e0u3c0k3c0f3c03c0l3c0a3c0g3c", "3e0u3c0k3c0f3c03c0l3c0a3c0h3b", "3e0u3c0k3c0f3c03c0l3c0a3c0g3c", "3s0g3c0l3c0d3c0b3c0k3c0a3d0e3d", "03s0f3n0a3l0c3l0a3c0b3n", "0a3r0f3n0b3j0e3j0b3c0c3m"];
 const CHAR_GRID = ["0q2e", "0l2f0a2i", "0j2e3h2c102d", "0h2a023s2a02c", "0f2c3y2d", "0f2023C2c", "0e2b3E2a02a", "0d2b3H202a", "0c2a03H3a2a02a", "0c2023F2f02a", "0b2a03z2n02a", "0b2013s2t1a02a", "0b2023k2j0a2c012c12d10102", "0b203e2q0b2b0a12b0a12b10c2", "0a1212v10201210201210b1c0c2", "0a2012v0230a10a3201a0b1c0c2a", "0a202t1b03a201023a201020i2", "0a202l1i0a3a20b3c0b320d20b2", "0a202e1o0b2b0a23c0b210d30b2", "0a201q0e202a023d10b20d30b21", "0a201i0l2a02323e201020c2310a2", "01a01b0v3h20b20c2120a2", "0210y23h20b30c2020a2", "0210u3a23l23a0c20202a", "020u3r20b2a1a02", "020e20m3s0c2020a2", "020d2a0l23q2020a2a0202", "0210c320k23q2b30a20a2b", "01a0c320d2a0d3k23d2b0202a0a2", "0a20b2a0d2b0c23c2c3g202a0a2b", "0a20b2a0c2a020a20a102a02c012b02b0c32", "0a20a2020b2a0a202023c202a02a12d0e2", "0a20a20202a0b23a023f2b", "0a20202c0c2b03h202", "0a12a0320f2a03i2b", "0b202a0g2023j202", "0n203h23b202a", "0m2a03h2a3b202", "0m2013h203c2b", "0m2023i023c202", "0m203j203d2b", "0m203j203e2b", "0m213e2b02b3f02", "0l20232a0a2a3023j2a", "0l2b013203b023j202", "0l202023203b023k02a", "0n2023203b023l02", "0n2023a03b203l202", "0n2023a023c023k02", "0n2023b023c2a3e2c0a2a", "0n2023c023c2b0i2", "0n2013a2b023c0k2a", "0n202b0d2320l2a", "0n2b020t2a", "0r2a0s2a", "0s20s21", "0s20s2a", "0s210s2", "0s20t2a", "0r2a0u2", "0r20w2", "0q2a0w2a", "0q2a0x2", "0q2a0y2", "0r2a0w12", "0s20w2", "0s20w2", "0s20w2", "0s20w2a", "0r2a0y2", "0r20z2a", "0q2a0A2", "0q20B2", "0p2a0B2", "0p20C202a1b2", "0o20H0c2a", "0n20H0f2", "0m2a0H0f2", "0m20H0g2", "0l20H0h2", "0k2d10H0b2a", "0o12a12H2a"];
+var ZOOM = 1;   // how much the whole app is scaled up for large windows
 const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PALETTE = ["#F2F4F8", "#F2F4F8", "#9CC2FF", "#F9A8D4", "#FDE68A", "#A5F3FC", "#C4B5FD"];
 function unrle(rows){
@@ -487,7 +488,7 @@ class CodeArt {
     this.fill = -1; this.target = -1; this.w = 3; this.lastNow = 0; this.restart();
   }
   size(w){
-    this.w = w; this.h = w * ASPECT; const dpr = window.devicePixelRatio || 1;
+    this.w = w; this.h = w * ASPECT; const dpr = (window.devicePixelRatio || 1) * ZOOM;
     const W = Math.ceil(this.cols * w), H = Math.ceil(this.rows * this.h);
     this.c.style.width = W + "px"; this.c.style.height = H + "px";
     this.c.width = Math.ceil(W * dpr); this.c.height = Math.ceil(H * dpr);
@@ -565,8 +566,17 @@ const lockArt2 = new CodeArt(document.getElementById("lock2"), LOCK, { speed: 14
 const figArt = new CodeArt(document.getElementById("fig"), unrle(CHAR_GRID), { speed: 2600, block: .16 });
 lockArt.size(3.1); lockArt2.size(2.1);
 const visible = (c) => c.offsetParent !== null;
-function fitFigure(){ const box = document.getElementById("figure"); if (visible(box)) figArt.fit(box.clientWidth, box.clientHeight); }
-window.addEventListener("resize", fitFigure);
+function fitFigure(){ const box = document.getElementById("figure"); if (!visible(box)) return; const r = box.getBoundingClientRect(), z = ZOOM || 1; if (r.height > 40) figArt.fit(r.width / z, r.height / z); }
+/* Scale the whole app with the window, so a maximized window on a big screen isn't a small island in the middle. */
+function applyZoom(){
+  const z = Math.max(1, Math.min(1.8, Math.min(window.innerWidth / 1180, window.innerHeight / 780)));
+  if (Math.abs(z - ZOOM) < .01) return;
+  ZOOM = z; document.documentElement.style.zoom = String(z); document.documentElement.style.setProperty("--z", String(z));
+  lockArt.size(3.1); lockArt2.size(2.1); fitFigure();
+}
+window.addEventListener("resize", () => { applyZoom(); fitFigure(); });
+/* The figure's box only gets its real size once the window has laid out, so refit whenever it changes. */
+if ("ResizeObserver" in window) new ResizeObserver(() => fitFigure()).observe(document.getElementById("figure"));
 let last = 0;
 function frame(now){
   if (now - last > 30 && !document.hidden){      // about 30 frames a second keeps it smooth and leaves the CPU for the check
@@ -1065,6 +1075,8 @@ const Demo = {
 
 /* ---------- go ---------- */
 show("start");
+applyZoom();
+setTimeout(fitFigure, 300);
 if (REDUCED) drawOnce(); else requestAnimationFrame(frame);
 if (!host){
   onMessage({ type: "version", version: "2.0.0" });
