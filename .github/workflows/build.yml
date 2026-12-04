@@ -121,6 +121,7 @@ jobs:
         with:
           body_path: .github/RELEASE_TEMPLATE.md
           append_body: true
+          prerelease: ${{ contains(github.ref_name, '-') }}   # test builds like v2.0.5-a never become the website's download
           files: |
             dist/Lucid.exe
             dist/SHA256SUMS.txt
