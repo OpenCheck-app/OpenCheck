@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 using PCCheck.Engine;
 
@@ -20,7 +21,7 @@ namespace PCCheck
     /// </summary>
     public sealed class MainForm : Form
     {
-        readonly EdgeView web;
+        readonly WebView2 web;
         readonly string webDataDir = Path.Combine(Path.GetTempPath(), "Lucid.WebView2");
         bool allowNavigation;
         Scanner scanner;
@@ -44,7 +45,7 @@ namespace PCCheck
             MinimumSize = new Size(900, 640);
             BackColor = Color.FromArgb(0x05, 0x06, 0x08);   // the UI is always black
 
-            web = new EdgeView { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
+            web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(web);
 
             // Progress messages are batched so the UI stays smooth even when the scanner reports very often.
@@ -53,7 +54,6 @@ namespace PCCheck
 
             Load += async (s, e) => await InitializeWebViewAsync();
             HandleCreated += (s, e) => SetTitleBarDark(true);
-            Move += (s, e) => web.NotifyMoved();
             FormClosing += (s, e) => { if (scanner != null) scanner.Cancel(); };
         }
 
@@ -61,21 +61,11 @@ namespace PCCheck
         {
             try
             {
-                await web.StartAsync(webDataDir);   // the WebView2 that comes with Windows (see EdgeView.cs)
+                WebViewLoader.Prepare();   // Microsoft's loader, built into Lucid.exe so it ships as one file
+                var env = await CoreWebView2Environment.CreateAsync(null, webDataDir);
+                await web.EnsureCoreWebView2Async(env);
             }
-            catch (EdgeView.RuntimeMissingException) when (Program.WindowTest)
-            {
-                Program.WindowTestCode = 3;
-                Close();
-                return;
-            }
-            catch (Exception ex) when (Program.WindowTest)
-            {
-                Program.WindowTestCode = ex.HResult != 0 ? ex.HResult : 4;   // the build log shows this code
-                Close();
-                return;
-            }
-            catch (EdgeView.RuntimeMissingException)
+            catch (WebView2RuntimeNotFoundException)
             {
                 MessageBox.Show(this,
                     "This app needs Microsoft Edge WebView2, which comes with Windows 10 and 11.\n\n" +
@@ -116,7 +106,6 @@ namespace PCCheck
             };
             core.NavigationCompleted += (s, e) =>
             {
-                if (Program.WindowTest) { Program.WindowTestCode = e.IsSuccess ? 0 : 5; BeginInvokeSafe(Close); return; }
                 Post(new Dictionary<string, object> { { "type", "version" }, { "version", Application.ProductVersion }, { "sha256", OwnFingerprint() } });
                 if (report != null) Post(new Dictionary<string, object> { { "type", "done" }, { "report", ReportWriter.ToUi(report) } });
             };

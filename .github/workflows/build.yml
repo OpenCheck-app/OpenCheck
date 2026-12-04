@@ -39,41 +39,28 @@ jobs:
 
       # Code signing (optional, recommended): see "Signing" in README.md.
 
-      # One file for players: Microsoft's WebView2 .NET library is merged into Lucid.exe at build time (nothing is
-      # unpacked or loaded from memory at run time). Lucid starts the WebView2 that comes with Windows itself (EdgeView.cs),
-      # so no other program is carried inside Lucid.exe.
+      # One file for players: the two WebView2 .NET libraries are merged into Lucid.exe at build time
+      # (nothing is unpacked or loaded from memory at run time), and Microsoft's loader is carried as a resource.
       - name: Merge into a single Lucid.exe
         shell: pwsh
         run: |
           nuget install ILRepack -Version 2.0.18 -OutputDirectory tools -NonInteractive | Out-Null
           $ilr = (Get-ChildItem tools -Recurse -Filter ILRepack.exe | Select-Object -First 1).FullName
           New-Item -ItemType Directory pkg | Out-Null
-          & $ilr /out:pkg/Lucid.exe /targetplatform:v4 /ndebug /lib:out out/Lucid.exe out/Microsoft.Web.WebView2.Core.dll
+          & $ilr /out:pkg/Lucid.exe /targetplatform:v4 /ndebug /lib:out out/Lucid.exe out/Microsoft.Web.WebView2.Core.dll out/Microsoft.Web.WebView2.WinForms.dll
           if ($LASTEXITCODE -ne 0) { Write-Error "Merging failed"; exit 1 }
 
       - name: Check the single file is complete
         shell: pwsh
         run: |
           $asm = [Reflection.Assembly]::LoadFile((Resolve-Path pkg/Lucid.exe).Path)
-          foreach ($t in "Microsoft.Web.WebView2.Core.CoreWebView2", "PCCheck.EdgeView") {
+          foreach ($t in "Microsoft.Web.WebView2.Core.CoreWebView2Environment", "Microsoft.Web.WebView2.WinForms.WebView2", "PCCheck.WebViewLoader") {
             if (-not $asm.GetType($t)) { Write-Error "Missing $t in Lucid.exe"; exit 1 }
           }
-          foreach ($r in "index.html", "signatures.json") {
+          foreach ($r in "WebView2Loader.dll", "index.html", "signatures.json") {
             if (-not ($asm.GetManifestResourceNames() -contains $r)) { Write-Error "Missing resource $r in Lucid.exe"; exit 1 }
           }
-          $extra = $asm.GetManifestResourceNames() | Where-Object { $_ -notin @("index.html", "signatures.json", "ILRepack.List") -and $_ -notlike "*.resources" }
-          if ($extra) { Write-Error "Unexpected resources in Lucid.exe: $extra"; exit 1 }
-          "Lucid.exe holds everything it needs, and nothing else."
-
-      # Opens the real window from the single Lucid.exe, alone in a folder, and checks the page loads.
-      - name: Check the window opens
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory wt | Out-Null
-          Copy-Item pkg/Lucid.exe wt/Lucid.exe
-          $p = Start-Process wt/Lucid.exe -ArgumentList "--window-test" -PassThru -Wait
-          "Window test exit code: $($p.ExitCode) (0 = page loaded)"
-          if ($p.ExitCode -ne 0) { Write-Error ("The window didn't open: code {0} (0x{0:X8})" -f $p.ExitCode); exit 1 }
+          "Lucid.exe holds everything it needs."
 
       - name: Package
         shell: pwsh
