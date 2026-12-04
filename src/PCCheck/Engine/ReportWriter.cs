@@ -48,7 +48,7 @@ namespace PCCheck.Engine
             {
                 var s = g.Session;
                 string span = Clock(s.Start) + (s.End.HasValue ? " to " + s.End.Value.ToString("HH:mm", CultureInfo.InvariantCulture) : "");
-                return "place " + s.PlaceId + " (" + (g.How == "before" ? "joined right after it ran, " : "") + span + ")";
+                return (s.Lost ? "Roblox, game unknown (log deleted)" : "place " + s.PlaceId) + " (" + (g.How == "before" ? "joined right after it ran, " : "") + span + ")";
             });
             return string.Join("; ", parts) + (f.Games.Count > max ? "; +" + (f.Games.Count - max) + " more" : "");
         }
@@ -306,7 +306,9 @@ namespace PCCheck.Engine
                         { "placeId", s.PlaceId.ToString(CultureInfo.InvariantCulture) },
                         { "start", s.Start.ToString("o", CultureInfo.InvariantCulture) },
                         { "end", s.End.HasValue ? s.End.Value.ToString("o", CultureInfo.InvariantCulture) : null },
-                        { "open", s.NoLeave },
+                        { "open", s.NoLeave && !s.Lost },
+                        { "lost", s.Lost },
+                        { "until", s.Until.HasValue ? s.Until.Value.ToString("o", CultureInfo.InvariantCulture) : null },
                         { "kick", s.KickReason }
                     }).ToArray() },
                 // On screen only. Never part of the copied or saved report, and not covered by the report code.
@@ -333,7 +335,8 @@ namespace PCCheck.Engine
                 { "placeId", s.PlaceId.ToString(CultureInfo.InvariantCulture) },
                 { "start", s.Start.ToString("o", CultureInfo.InvariantCulture) },
                 { "end", s.End.HasValue ? s.End.Value.ToString("o", CultureInfo.InvariantCulture) : null },
-                { "how", how }
+                { "how", how },
+                { "lost", s.Lost }
             };
         }
     }

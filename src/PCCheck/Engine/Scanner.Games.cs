@@ -15,9 +15,41 @@ namespace PCCheck.Engine
         /// Roblox game sessions from Roblox's own log files (place ID, join and leave times only).
         /// Used to show which game was open when a cheat ran. Nothing else from the logs is kept.
         /// </summary>
+        readonly List<DateTime> robloxStarts = new List<DateTime>();            // when Roblox opened, from Prefetch
+        readonly List<DateTime> deletedRobloxLogStarts = new List<DateTime>();  // when Roblox opened, from deleted log names
+        readonly List<FileInfo> robloxLogFiles = new List<FileInfo>();
+
         string ScanRobloxGames()
         {
-            var files = new List<FileInfo>();
+            string detail = ScanRobloxLogs();
+            int lost = AddLostRobloxSessions();
+            if (lost == 0) return detail;
+            return (sessions.Count == lost ? "No games in the logs" : detail) + ", " + lost + (lost == 1 ? " session" : " sessions") + " with a deleted log";
+        }
+
+        /// <summary>
+        /// Roblox writes a new log every time it opens. When those logs are deleted, the game can't be known any more,
+        /// but Windows still has the times Roblox opened (Prefetch) and the deleted logs' names (the drive's change log).
+        /// Each of those times becomes a session with an unknown game, so cheats that ran then are still lined up with it.
+        /// </summary>
+        int AddLostRobloxSessions()
+        {
+            var spans = new List<Tuple<DateTime, DateTime>>();
+            foreach (var f in robloxLogFiles)
+            {
+                try { spans.Add(Tuple.Create(f.CreationTime, f.LastWriteTime)); } catch { }
+            }
+            var from = DateTime.Now.AddDays(-ActivityDays);
+            var starts = Parsers.UncoveredStarts(robloxStarts.Concat(deletedRobloxLogStarts), spans, from, DateTime.Now);
+            var lost = Parsers.LostRobloxSessions(starts, sessions, from, DateTime.Now);
+            sessions.AddRange(lost);
+            sessions.Sort((a, b) => b.Start.CompareTo(a.Start));
+            return lost.Count;
+        }
+
+        string ScanRobloxLogs()
+        {
+            var files = robloxLogFiles;
             foreach (var p in profiles)
             {
                 // the normal Roblox app, plus the Microsoft Store version, which keeps its logs in its own folder
@@ -102,7 +134,7 @@ namespace PCCheck.Engine
                     try
                     {
                         var info = Parsers.ParsePrefetch(Native.DecompressPrefetch(File.ReadAllBytes(pf)));
-                        if (info != null) starts.AddRange(info.RunTimes);
+                        if (info != null) { starts.AddRange(info.RunTimes); robloxStarts.AddRange(info.RunTimes); }
                     }
                     catch { }
                 }
@@ -136,10 +168,10 @@ namespace PCCheck.Engine
             {
                 if (added >= 10) break;
                 if (!Parsers.IsDisguisedAsWindows(run.Item1)) continue;
-                var game = sessions.FirstOrDefault(s => run.Item2 >= s.Start.AddMinutes(-5) && run.Item2 <= (s.End ?? s.Start).AddMinutes(5));
+                var game = sessions.FirstOrDefault(s => run.Item2 >= s.Start.AddMinutes(-5) && run.Item2 <= s.Last.AddMinutes(5));
                 var f = Simple("Program disguised as a Windows file", "Disguised program", Severity.Medium, Evidence.Ran, Groups.Cheat, run.Item2, run.Item1, "BAM",
                     "This has the name of a Windows system program, but ran from a personal folder, where the real one never is. Cheats and loaders rename themselves like this to blend in." +
-                    (game != null ? " It ran while Roblox place " + game.PlaceId + " was open." : ""));
+                    (game != null ? " It ran while " + game.Where + " was open." : ""));
                 f.RunTimes.Add(run.Item2);
                 if (game != null) f.Games.Add(new GameLink { Session = game, How = "during" });
                 Add(f);
@@ -159,7 +191,7 @@ namespace PCCheck.Engine
                 if (matcher.MatchName(run.Item1) != null) continue;   // already reported by name
                 bool exists = true;
                 try { exists = File.Exists(run.Item1); } catch { }
-                var game = sessions.FirstOrDefault(s => run.Item2 >= s.Start - slack && run.Item2 <= (s.End ?? s.Start) + slack);
+                var game = sessions.FirstOrDefault(s => run.Item2 >= s.Start - slack && run.Item2 <= s.Last + slack);
                 if (game == null) continue;
                 if (exists)
                 {
@@ -167,14 +199,14 @@ namespace PCCheck.Engine
                     if (unsigned >= 5 || Native.IsSigned(run.Item1) != false) continue;
                     unsigned++;
                     var u = Simple("Unsigned program ran during a Roblox game", "Unknown program", Severity.Medium, Evidence.Ran, Groups.Cheat, run.Item2, run.Item1, "BAM + Roblox logs + signature check",
-                        "This program was run from a personal folder while Roblox place " + game.PlaceId + " was open, and it isn't signed by any publisher. Most real apps are signed; cheat loaders almost never are. It could still be a harmless tool, so ask what it is.");
+                        "This program was run from a personal folder while " + game.Where + " was open, and it isn't signed by any publisher. Most real apps are signed; cheat loaders almost never are. It could still be a harmless tool, so ask what it is.");
                     u.RunTimes.Add(run.Item2);
                     u.Games.Add(new GameLink { Session = game, How = "during" });
                     Add(u);
                     continue;
                 }
                 var f = Simple("Deleted program ran during a Roblox game", "Unknown program", Severity.Medium, Evidence.Deleted, Groups.Cheat, run.Item2, run.Item1, "BAM + Roblox logs",
-                    "This program was run from a personal folder while Roblox place " + game.PlaceId + " was open, and it has been deleted since. Renamed cheat loaders are used exactly like this. It could also be something harmless, so ask what it was.");
+                    "This program was run from a personal folder while " + game.Where + " was open, and it has been deleted since. Renamed cheat loaders are used exactly like this. It could also be something harmless, so ask what it was.");
                 f.RunTimes.Add(run.Item2);
                 f.Games.Add(new GameLink { Session = game, How = "during" });
                 Add(f);

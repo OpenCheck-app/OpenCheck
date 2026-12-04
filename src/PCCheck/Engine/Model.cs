@@ -133,6 +133,16 @@ namespace PCCheck.Engine
         /// <summary>"268" if Roblox's own anti-cheat kicked the player, or a game's kick message, else null.</summary>
         public string KickReason;
         public DateTime? KickTime;
+        /// <summary>
+        /// True when Roblox's log for this session is gone (deleted), so the game is unknown. Only the time Roblox
+        /// opened is known, from Windows' own records. Until is how long cheat runs are lined up with it.
+        /// </summary>
+        public bool Lost;
+        public DateTime? Until;
+        /// <summary>"Roblox place 123", or a plain description when the log was deleted.</summary>
+        /// <summary>The last moment this session is known (or assumed) to have been open.</summary>
+        public DateTime Last { get { return End ?? Until ?? Start; } }
+        public string Where { get { return Lost ? "Roblox (game unknown, its log was deleted)" : "Roblox place " + PlaceId; } }
     }
 
     /// <summary>A Roblox game that was open when a cheat ran.</summary>
