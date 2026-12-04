@@ -47,18 +47,22 @@ namespace PCCheck.Tests
 
         [Fact] public void Never_opens_handles_for_writing() { AssertNotUsed(@"GENERIC_WRITE|GENERIC_ALL|WriteFile\(|FSCTL_DELETE|FSCTL_CREATE|FileAccess\.(Write|ReadWrite)|FileMode\.(Create|Append|Truncate|OpenOrCreate)", "write access is not allowed"); }
 
-        [Fact] public void Only_the_report_is_written() { AssertNotUsed(@"File\.(WriteAll|AppendAll)|new StreamWriter|new BinaryWriter|Directory\.CreateDirectory", "only ReportWriter may write (the saved report), and WebViewLoader its one Microsoft file", "ReportWriter.cs", "WebViewLoader.cs"); }
+        [Fact] public void Only_the_report_is_written() { AssertNotUsed(@"File\.(WriteAll|AppendAll)|new StreamWriter|new BinaryWriter|Directory\.CreateDirectory", "only ReportWriter may write (the saved report)", "ReportWriter.cs"); }
 
-        /// <summary>The single-file build saves exactly one file of its own: Microsoft's WebView2 loader, into Lucid's folder in LocalAppData, checked by fingerprint.</summary>
+        /// <summary>
+        /// Lucid.exe carries no other program inside it, and the only outside code it loads is the installed WebView2
+        /// Runtime, found through Microsoft's registry entry and checked to be signed by Microsoft first.
+        /// </summary>
         [Fact]
-        public void Loader_is_the_only_extra_file_and_stays_in_Lucids_folder()
+        public void Only_Microsofts_installed_WebView2_is_loaded()
         {
-            string code = File.ReadAllText(Path.Combine(Repo.Root, "src", "PCCheck", "WebViewLoader.cs"));
-            Assert.Contains("SpecialFolder.LocalApplicationData", code);
-            Assert.Contains("\"Lucid\"", code);
-            Assert.Single(System.Text.RegularExpressions.Regex.Matches(code, @"File\.WriteAllBytes\(").Cast<System.Text.RegularExpressions.Match>());
-            Assert.Contains("Sha256(File.ReadAllBytes(path)) != expectedSha", code);   // what was written is checked before use
-            Assert.DoesNotMatch(@"Assembly\.Load|Process\.Start|WebClient|HttpClient", code);
+            string csproj = File.ReadAllText(Path.Combine(Repo.Root, "src", "PCCheck", "PCCheck.csproj"));
+            Assert.DoesNotMatch(@"EmbeddedResource[^>]*\.(dll|exe|sys)", csproj);
+            AssertNotUsed(@"LoadLibrary|GetProcAddress", "only EdgeView may load the WebView2 Runtime", "EdgeView.cs");
+            string code = File.ReadAllText(Path.Combine(Repo.Root, "src", "PCCheck", "EdgeView.cs"));
+            Assert.Single(Regex.Matches(code, @"LoadLibraryExW\(dll").Cast<Match>());
+            Assert.Contains("IsSignedByMicrosoft(dll)) return dll;", code);
+            Assert.Contains("\"EmbeddedBrowserWebView.dll\"", code);
         }
 
         [Fact]
