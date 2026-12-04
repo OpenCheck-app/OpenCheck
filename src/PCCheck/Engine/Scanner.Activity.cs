@@ -16,6 +16,8 @@ namespace PCCheck.Engine
         public DateTime? DeletedAt;
         public bool Running;
         public bool OnCheatList;
+        /// <summary>Windows, drivers, updaters and helper processes: hidden in the task viewer unless asked for.</summary>
+        public bool Background;
         public readonly SortedSet<string> Sources = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -89,6 +91,7 @@ namespace PCCheck.Engine
                     try { if (!File.Exists(item.Path)) item.Deleted = true; } catch { }
                 }
                 try { var sig = matcher.MatchName(item.Name); item.OnCheatList = sig != null && sig.Severity >= Severity.Medium; } catch { }
+                item.Background = !item.OnCheatList && TraceParsers.IsBackgroundProgram(item.Path ?? item.Name);
                 if (item.Path != null) item.Path = Matcher.MaskUser(item.Path);
             }
             return activity.Values

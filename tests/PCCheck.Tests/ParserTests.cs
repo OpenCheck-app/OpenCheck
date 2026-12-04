@@ -1365,5 +1365,28 @@ namespace PCCheck.Tests
             Assert.Contains("Report code: **" + ReportWriter.ReportCode(r) + "**", ReportWriter.BuildDiscordText(r));
         }
     }
-}
 
+    public class TaskViewerTests
+    {
+        [Theory]
+        [InlineData(@"C:\Windows\System32\svchost.exe", true)]
+        [InlineData(@"\VOLUME{01d9a}\WINDOWS\SYSTEM32\CONHOST.EXE", true)]
+        [InlineData(@"C:\Program Files (x86)\Steam\bin\cef\cef.win7x64\steamwebhelper.exe", true)]
+        [InlineData(@"C:\Users\a\AppData\Local\Discord\Update.exe", true)]
+        [InlineData(@"C:\Program Files\NVIDIA Corporation\NVIDIA app\CEF\NVIDIA Overlay.exe", true)]
+        [InlineData(@"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\131.0\msedgewebview2.exe", true)]
+        [InlineData(@"C:\Users\a\Downloads\ChromeSetup.exe", true)]
+        [InlineData(@"Lucid.exe", true)]
+        [InlineData(@"C:\Program Files\Discord\Discord.exe", false)]
+        [InlineData(@"C:\Users\a\AppData\Local\Roblox\Versions\version-1\RobloxPlayerBeta.exe", false)]
+        [InlineData(@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", false)]
+        [InlineData(@"C:\Users\a\Downloads\updater.exe", false)]        // a "helper" name run from Downloads always shows
+        [InlineData(@"C:\Users\a\Desktop\svchost.exe", false)]
+        [InlineData(@"C:\Users\a\AppData\Local\Temp\x.exe", false)]
+        [InlineData(@"Solara.exe", false)]
+        public void Background_programs_are_hidden_but_personal_folders_never(string path, bool background)
+        {
+            Assert.Equal(background, TraceParsers.IsBackgroundProgram(path));
+        }
+    }
+}
