@@ -7,7 +7,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>7.3</LangVersion>
-    <AssemblyName>OpenCheck</AssemblyName>
+    <AssemblyName>Lucid</AssemblyName>
     <RootNamespace>PCCheck</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -17,11 +17,11 @@
     <DebugType>none</DebugType>
 
     <!-- File properties shown in Windows (right-click > Properties > Details). -->
-    <Version>1.0.7</Version>
-    <Product>OpenCheck</Product>
-    <AssemblyTitle>OpenCheck</AssemblyTitle>
-    <Description>Open-source, read-only PC check for Roblox communities. Not affiliated with Roblox Corporation.</Description>
-    <Company>OpenCheck (open source)</Company>
+    <Version>2.0.0</Version>
+    <Product>Lucid</Product>
+    <AssemblyTitle>Lucid</AssemblyTitle>
+    <Description>Lucid: open-source, read-only cheat check for Roblox communities. Not affiliated with Roblox Corporation.</Description>
+    <Company>Lucid (open source)</Company>
     <Copyright>MIT License</Copyright>
   </PropertyGroup>
 

@@ -22,7 +22,7 @@ namespace PCCheck
     public sealed class MainForm : Form
     {
         readonly WebView2 web;
-        readonly string webDataDir = Path.Combine(Path.GetTempPath(), "OpenCheck.WebView2");
+        readonly string webDataDir = Path.Combine(Path.GetTempPath(), "Lucid.WebView2");
         bool allowNavigation;
         Scanner scanner;
         Report report;
@@ -36,15 +36,14 @@ namespace PCCheck
 
         public MainForm()
         {
-            bool dark = WindowsUsesDarkMode();
-            Text = "OpenCheck";
+            Text = "Lucid";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
-            ClientSize = new Size(1120, 740);
-            MinimumSize = new Size(980, 680);
-            BackColor = dark ? Color.FromArgb(0x08, 0x08, 0x0A) : Color.FromArgb(0xF2, 0xF2, 0xF4);
+            ClientSize = new Size(1080, 760);
+            MinimumSize = new Size(900, 640);
+            BackColor = Color.FromArgb(0x05, 0x06, 0x08);   // the UI is always black
 
             web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             Controls.Add(web);
@@ -54,7 +53,7 @@ namespace PCCheck
             progressTimer.Tick += (s, e) => FlushProgress();
 
             Load += async (s, e) => await InitializeWebViewAsync();
-            HandleCreated += (s, e) => SetTitleBarDark(dark);
+            HandleCreated += (s, e) => SetTitleBarDark(true);
             FormClosing += (s, e) => { if (scanner != null) scanner.Cancel(); };
         }
 
@@ -70,13 +69,13 @@ namespace PCCheck
                 MessageBox.Show(this,
                     "This app needs Microsoft Edge WebView2, which comes with Windows 10 and 11.\n\n" +
                     "Install the \"Evergreen Runtime\" from Microsoft's website (search for \"WebView2 Runtime\"), then open this app again.",
-                    "OpenCheck", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    "Lucid", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Close();
                 return;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "The window couldn't start: " + ex.Message, "OpenCheck", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "The window couldn't start: " + ex.Message, "Lucid", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
                 return;
             }
@@ -99,9 +98,15 @@ namespace PCCheck
                 e.Cancel = true;
             };
             core.WebMessageReceived += OnWebMessage;
+            core.ProcessFailed += (s, e) =>
+            {
+                // The page's browser process crashed: reload it, and show the report again if there is one.
+                BeginInvokeSafe(() => { try { allowNavigation = true; core.NavigateToString(SignatureSet.ReadResource("index.html")); } catch { } });
+            };
             core.NavigationCompleted += (s, e) =>
             {
                 Post(new Dictionary<string, object> { { "type", "version" }, { "version", Application.ProductVersion }, { "sha256", OwnFingerprint() } });
+                if (report != null) Post(new Dictionary<string, object> { { "type", "done" }, { "report", ReportWriter.ToUi(report) } });
             };
 
             allowNavigation = true;
@@ -118,19 +123,13 @@ namespace PCCheck
             switch (type)
             {
                 case "start":
-                    if (!scanning && report == null) StartScan(Json.Str(msg, "who"), Json.Str(msg, "code"), ScanOptions.FromJson(Json.Object(Json.Get(msg, "settings"))));
-                    break;
-                case "theme":
-                    ApplyTheme(Json.Bool(msg, "dark"));
+                    // Every check runs at full depth on every drive (a weaker scan can't be chosen), at low priority so games stay smooth.
+                    if (!scanning && report == null) StartScan(Json.Str(msg, "who"), Json.Str(msg, "code"), new ScanOptions { LowCpu = true });
                     break;
                 case "save":
                     if (report == null) return;
                     try { Post(new Dictionary<string, object> { { "type", "saved" }, { "path", ReportWriter.SaveToDesktop(report) } }); }
                     catch (Exception ex) { PostError("Couldn't save the report: " + ex.Message); }
-                    break;
-                case "previewCopy":
-                    if (report == null) return;
-                    Post(new Dictionary<string, object> { { "type", "copyPreview" }, { "text", ReportWriter.BuildDiscordText(report) } });
                     break;
                 case "copy":
                     if (report == null) return;
@@ -162,11 +161,11 @@ namespace PCCheck
 
         void StartScan(string who, string code, ScanOptions options)
         {
-            scanning = true;
-            progressTimer.Start();
             SignatureSet signatures;
             try { signatures = SignatureSet.LoadEmbedded(); }
-            catch (Exception ex) { PostError("The cheat list couldn't load: " + ex.Message); return; }
+            catch (Exception ex) { PostFailed("The cheat list couldn't load: " + ex.Message); return; }
+            scanning = true;
+            progressTimer.Start();
 
             scanner = new Scanner(signatures, options, p =>
             {
@@ -186,9 +185,10 @@ namespace PCCheck
                     progressTimer.Stop();
                     FlushProgress();
                     scanning = false;
-                    if (t.IsFaulted)
+                    if (t.IsFaulted || t.Result == null)
                     {
-                        PostError("The check stopped unexpectedly: " + t.Exception.GetBaseException().Message);
+                        scanner = null;
+                        PostFailed("The check stopped unexpectedly" + (t.IsFaulted ? ": " + t.Exception.GetBaseException().Message : "") + ". Press Try again.");
                         return;
                     }
                     report = t.Result;
@@ -227,6 +227,14 @@ namespace PCCheck
             web.CoreWebView2.PostWebMessageAsJson(Json.Serialize(message));
         }
 
+        /// <summary>The check couldn't run or finish: the page goes back to the start screen with this message, ready to try again.</summary>
+        void PostFailed(string text)
+        {
+            scanning = false;
+            try { progressTimer.Stop(); } catch { }
+            Post(new Dictionary<string, object> { { "type", "failed" }, { "message", text } });
+        }
+
         void PostError(string text)
         {
             Post(new Dictionary<string, object> { { "type", "error" }, { "message", text } });
@@ -244,18 +252,6 @@ namespace PCCheck
             catch { return null; }
         }
 
-        static bool WindowsUsesDarkMode()
-        {
-            try
-            {
-                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
-                {
-                    object v = k == null ? null : k.GetValue("AppsUseLightTheme");
-                    return v is int && (int)v == 0;
-                }
-            }
-            catch { return false; }
-        }
 
         void SetTitleBarDark(bool dark)
         {
@@ -266,14 +262,6 @@ namespace PCCheck
                     DwmSetWindowAttribute(Handle, 19, ref value, sizeof(int));
             }
             catch { }
-        }
-
-        /// <summary>Theme chosen in Settings: match the window frame and background to it.</summary>
-        void ApplyTheme(bool dark)
-        {
-            BackColor = dark ? Color.FromArgb(0x08, 0x08, 0x0A) : Color.FromArgb(0xF2, 0xF2, 0xF4);
-            try { web.DefaultBackgroundColor = BackColor; } catch { }
-            if (IsHandleCreated) SetTitleBarDark(dark);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

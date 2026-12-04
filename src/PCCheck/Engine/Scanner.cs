@@ -89,14 +89,14 @@ namespace PCCheck.Engine
 
             var areas = new List<Tuple<string, double, AreaFn>>
             {
+                Tuple.Create("integrity", 2.0, (AreaFn)ScanIntegrity),
                 Tuple.Create("files", 30.0, (AreaFn)ScanFiles),
                 Tuple.Create("exec", 14.0, (AreaFn)ScanProgramHistory),
                 Tuple.Create("deleted", 22.0, (AreaFn)ScanDeleted),
                 Tuple.Create("defender", 6.0, (AreaFn)ScanDefender),
                 Tuple.Create("logs", 6.0, (AreaFn)ScanLogs),
-                Tuple.Create("fflags", 4.0, (AreaFn)ScanFastFlags),
                 Tuple.Create("games", 5.0, (AreaFn)ScanRobloxGames),
-                Tuple.Create("network", 5.0, (AreaFn)ScanNetwork),
+                Tuple.Create("network", 3.0, (AreaFn)ScanLagSwitches),
                 Tuple.Create("devices", 4.0, (AreaFn)ScanDevicesAndSandboxes),
                 Tuple.Create("vm", 6.0, (AreaFn)ScanVirtualMachines),
                 Tuple.Create("dma", 8.0, (AreaFn)ScanDma),
@@ -134,9 +134,16 @@ namespace PCCheck.Engine
             try { LinkGames(); } catch (Exception ex) { notes.Add("games: " + ex.Message); }
             try { CheckDeletedRunsDuringGames(); } catch (Exception ex) { notes.Add("deleted runs: " + ex.Message); }
             try { CheckDisguisedPrograms(); } catch (Exception ex) { notes.Add("disguised programs: " + ex.Message); }
+            try { CheckHiddenStreamRuns(); } catch (Exception ex) { notes.Add("hidden streams: " + ex.Message); }
+            try { CheckLucidAfterScan(); } catch (Exception ex) { notes.Add("self check: " + ex.Message); }
+            try { CheckDisguisedRuns(); } catch (Exception ex) { notes.Add("disguised runs: " + ex.Message); }
+            try { CheckPrefetchRecordingNow(report.Started); } catch (Exception ex) { notes.Add("prefetch now: " + ex.Message); }
             report.Sessions = sessions.Take(40).ToList();
             report.PcId = Parsers.PcIdFromHardware(pciIds);
-            report.Findings = findings.Values.ToList();
+            // Only cheats and tampering ever reach the report, whatever any check above produced.
+            report.Findings = findings.Values.Where(ReportPolicy.Keep).ToList();
+            // Shown on screen only; never written into the copied or saved report.
+            try { report.Activity = FinishActivity(); } catch (Exception ex) { notes.Add("recent activity: " + ex.Message); }
             report.Notes = notes;
             if (!admin) notes.Add("Not run as administrator, so Prefetch, the drive change log and the Security log could not be read.");
             report.Verdict = Report.DecideVerdict(report.Findings);

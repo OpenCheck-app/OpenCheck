@@ -14,6 +14,7 @@ namespace PCCheck.Engine
             ScanPrefetch();
             Tick("Reading BAM", 0.4);
             ScanBam();
+            NoteBamActivity();
             Tick("Reading UserAssist", 0.6);
             foreach (var sid in LoadedUserSids())
             {
@@ -81,12 +82,13 @@ namespace PCCheck.Engine
                     count++;
                     string fileName = Path.GetFileName(file);
                     var sig = matcher.MatchName(fileName);
-                    if (sig == null) continue;
-
                     DateTime? last = null;
+                    try { last = File.GetLastWriteTime(file); } catch { }
+                    bool recent = last.HasValue && last.Value >= activitySince;   // for the recent-activity list
+                    if (sig == null && !recent) continue;
+
                     int runs = 0;
                     List<DateTime> runTimes = null;
-                    try { last = File.GetLastWriteTime(file); } catch { }
                     try
                     {
                         var raw = File.ReadAllBytes(file);
@@ -103,6 +105,8 @@ namespace PCCheck.Engine
 
                     int dash = fileName.LastIndexOf('-');
                     string exe = dash > 0 ? fileName.Substring(0, dash) : fileName;
+                    if (recent) NoteActivity(exe, last, "Prefetch", runs);
+                    if (sig == null) continue;
                     var f = FromSignature(sig, Evidence.Ran, exe, last, "Prefetch");
                     f.RunCount = runs;
                     if (runTimes != null) foreach (var rt in runTimes) f.RunTimes.Add(rt);
@@ -183,6 +187,7 @@ namespace PCCheck.Engine
                 using (var ua = Registry.Users.OpenSubKey(sid + @"\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist"))
                 {
                     if (ua == null) return;
+                    int total = 0;
                     foreach (var guid in ua.GetSubKeyNames())
                     {
                         using (var count = ua.OpenSubKey(guid + @"\Count"))
@@ -190,16 +195,19 @@ namespace PCCheck.Engine
                             if (count == null) continue;
                             foreach (var encoded in count.GetValueNames())
                             {
+                                total++;
                                 string name = Parsers.Rot13(encoded);
                                 var sig = matcher.MatchName(name);
-                                if (sig == null) continue;
                                 var entry = Parsers.ParseUserAssist(count.GetValue(encoded) as byte[]);
+                                if (entry != null) NoteActivity(Parsers.ExpandKnownFolder(name), entry.LastRun, "UserAssist", entry.RunCount);
+                                if (sig == null) continue;
                                 var f = FromSignature(sig, Evidence.Ran, Parsers.ExpandKnownFolder(name), entry == null ? null : entry.LastRun, "UserAssist");
                                 f.RunCount = entry == null ? 0 : entry.RunCount;
                                 Add(f);
                             }
                         }
                     }
+                    userAssistCounts[sid] = total;
                 }
             }
             catch { }

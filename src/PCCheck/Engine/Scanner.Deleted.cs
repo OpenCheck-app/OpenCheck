@@ -85,10 +85,12 @@ namespace PCCheck.Engine
             string letter = drive.Name.TrimEnd('\\');
             var hits = new Dictionary<string, JournalHit>(StringComparer.OrdinalIgnoreCase);
             var prefetchDeletes = new List<DateTime>();
+            var recordDeletes = new Dictionary<string, DateTime>();
             var robloxLogDeletes = new List<DateTime>();
             var jumpListDeletes = new List<DateTime>();
             var recycledRefs = new HashSet<long>();
             int programDeletesThisWeek = 0;
+            var deletedPrograms = new List<Tuple<string, long, DateTime>>();   // for the recent-activity list
             var weekAgo = DateTime.Now.AddDays(-7);
             DateTime? oldest = null;
 
@@ -141,11 +143,21 @@ namespace PCCheck.Engine
 
                             if (isDelete && rec.Time.HasValue)
                             {
+                                string record = TraceParsers.ForensicRecordName(rec.Name);
+                                if (record != null)
+                                {
+                                    DateTime prevRecord;
+                                    if (!recordDeletes.TryGetValue(record, out prevRecord) || rec.Time.Value > prevRecord) recordDeletes[record] = rec.Time.Value;
+                                }
                                 if (rec.Name.EndsWith(".pf", StringComparison.OrdinalIgnoreCase)) prefetchDeletes.Add(rec.Time.Value);
                                 else if (Parsers.IsRobloxLogName(rec.Name)) robloxLogDeletes.Add(rec.Time.Value);
                                 else if (Parsers.IsJumpListName(rec.Name)) jumpListDeletes.Add(rec.Time.Value);
                                 else if (rec.Time.Value > weekAgo && (rec.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || rec.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+                                {
                                     programDeletesThisWeek++;
+                                    if (deletedPrograms.Count < 400 && rec.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                        deletedPrograms.Add(Tuple.Create(rec.Name, rec.ParentRef, rec.Time.Value));
+                                }
                             }
 
                             bool isFolder = (rec.Attributes & 0x10) != 0;
@@ -178,6 +190,16 @@ namespace PCCheck.Engine
 
                 // Turn hits into findings, finding each parent folder's current path.
                 var parentCache = new Dictionary<long, string>();
+                foreach (var d in deletedPrograms)
+                {
+                    string dir;
+                    if (!parentCache.TryGetValue(d.Item2, out dir))
+                    {
+                        try { dir = Native.PathFromFileId(volume, d.Item2); } catch { dir = null; }
+                        parentCache[d.Item2] = dir;
+                    }
+                    NoteDeletedProgram(dir != null ? Path.Combine(dir, d.Item1) : d.Item1, d.Item3);
+                }
                 foreach (var h in hits.Values)
                 {
                     bool recycled = h.Evidence == Evidence.Renamed && recycledRefs.Contains(h.FileRef);
@@ -193,6 +215,14 @@ namespace PCCheck.Engine
                     if (recycled) f.Note = "Moved to the Recycle Bin.";
                     else if (h.Evidence == Evidence.Renamed) f.Note = "Renamed from this name. Cheats are often renamed to avoid checks.";
                     Add(f);
+                }
+
+                // The exact record files PC checks read, deleted (Windows never does this itself).
+                foreach (var rd in recordDeletes)
+                {
+                    Add(Simple(rd.Key + " was deleted", "Tampering", Severity.Medium, Evidence.Tamper, Groups.Tamper, rd.Value,
+                        rd.Key + ", drive " + letter, "Drive change log (USN)",
+                        "Windows keeps this file for good and never deletes it during normal use. Deleting it wipes the records a PC check reads, so ask why it was removed."));
                 }
 
                 // Prefetch wiped in one go?

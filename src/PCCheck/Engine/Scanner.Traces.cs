@@ -244,6 +244,16 @@ namespace PCCheck.Engine
                         Add(f);
                         return;
                     }
+                    if (TraceParsers.IsLoaderDriver(image) && (image ?? "").IndexOf(@"\program files", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        var k = Simple("Cheat driver loader was used", "Kernel driver", Severity.High, Evidence.WasHere, Groups.Cheat, time, image, "Service install log (7045)",
+                            "This is a signed but vulnerable driver (\"" + name + "\") that kernel cheat loaders like kdmapper load to sneak their own driver into Windows. It was loaded from outside any installed program. External cheats such as driver-based ones work this way.");
+                        k.IsCheat = true;
+                        if (time.HasValue) k.RunTimes.Add(time.Value);
+                        Add(k);
+                        if (!found.Contains("Cheat driver loader")) found.Add("Cheat driver loader");
+                        return;
+                    }
                     if (personal >= 5 || !TraceParsers.IsPersonalFolderDriver(image)) return;
                     personal++;
                     var d = Simple("Driver loaded from a personal folder", "Kernel driver", Severity.Medium, Evidence.WasHere, Groups.Cheat, time,

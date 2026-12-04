@@ -25,7 +25,7 @@ namespace PCCheck.Engine
         public static string Normalize(string fileName)
         {
             if (string.IsNullOrEmpty(fileName)) return "";
-            string n = fileName.Trim().ToLowerInvariant();
+            string n = TraceParsers.FoldLookalikes(fileName).Trim().ToLowerInvariant();   // a disguised name can't slip past
             int slash = Math.Max(n.LastIndexOf('\\'), n.LastIndexOf('/'));
             if (slash >= 0) n = n.Substring(slash + 1);
 

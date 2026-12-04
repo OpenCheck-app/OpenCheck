@@ -44,8 +44,6 @@ namespace PCCheck.Tests
         [InlineData("Matcha.exe", "Matcha")]
         [InlineData("cheatengine-x86_64-SSE4-AVX2.exe", "Cheat Engine")]
         [InlineData("Extreme Injector v3.exe", "Extreme Injector")]
-        [InlineData("HD-Player.exe", "Android emulator")]
-        [InlineData("Bloxstrap.exe", "Roblox bootstrapper")]
         public void Matches_known_cheat_names(string file, string expected)
         {
             var sig = m.MatchName(file);
@@ -338,12 +336,27 @@ namespace PCCheck.Tests
         }
 
         [Fact]
+        public void Recent_activity_never_leaves_the_screen()
+        {
+            var r = Big(2);
+            var item = new ActivityItem { Name = "privatestuff.exe", Path = @"~\Documents\privatestuff.exe", LastRun = DateTime.Now };
+            item.Sources.Add("BAM");
+            r.Activity.Add(item);
+            string code = ReportWriter.ReportCode(r);
+            Assert.DoesNotContain("privatestuff", ReportWriter.BuildDiscordText(r));
+            Assert.DoesNotContain("privatestuff", ReportWriter.BuildText(r));
+            Assert.DoesNotContain("privatestuff", ReportWriter.BuildHtml(r));
+            r.Activity.Clear();
+            Assert.Equal(code, ReportWriter.ReportCode(r));   // the report code doesn't cover it either
+        }
+
+        [Fact]
         public void Discord_text_fits_in_one_message()
         {
             string text = ReportWriter.BuildDiscordText(Big(200));
             Assert.True(text.Length <= 2000, "length " + text.Length);
             Assert.Contains("more in the saved report file", text);
-            Assert.StartsWith("**OpenCheck: FLAGGED**", text);
+            Assert.StartsWith("**Lucid: FLAGGED**", text);
         }
 
         [Fact]
@@ -376,15 +389,10 @@ namespace PCCheck.Tests
         [InlineData("Delta Executor.exe", "Delta")]
         [InlineData("Roblox Executor v2.exe", "Generic executor")]
         [InlineData("InfiniteYield.lua", "Exploit script")]
-        [InlineData("FFlag Injector.exe", "FastFlag editor / injector")]
-        [InlineData("OP AutoClicker.exe", "Auto clicker")]
-        [InlineData("AutoHotkey64.exe", "AutoHotkey")]
-        [InlineData("TinyTask.exe", "Macro recorder")]
+        [InlineData("FFlag Injector.exe", "FastFlag injector")]
         [InlineData("clumsy.exe", "Clumsy (lag switch)")]
         [InlineData("NetLimiter.exe", "NetLimiter")]
         [InlineData("WinDivert64.sys", "WinDivert")]
-        [InlineData("Voidstrap.exe", "Roblox bootstrapper")]
-        [InlineData("Fishstrap.exe", "Roblox bootstrapper")]
         [InlineData("Matrix.exe", "Matrix Hub app")]
         [InlineData("Matrix External.exe", "Matrix Hub")]
         [InlineData("Matrix Hub.exe", "Matrix Hub")]
@@ -421,11 +429,6 @@ namespace PCCheck.Tests
         [InlineData("Faded Yart.lua", "Exploit script")]
         [InlineData("divine.land loader.exe", "Cheat store loader")]
         [InlineData("Predator CS2.exe", "Predator")]
-        [InlineData("NordVPN.exe", "VPN app")]
-        [InlineData("ProtonVPN.Client.exe", "VPN app")]
-        [InlineData("warp-svc.exe", "VPN app")]
-        [InlineData("ExitLag.exe", "Game ping booster")]
-        [InlineData("WTFast.exe", "Game ping booster")]
         [InlineData("NetCut.exe", "Network cutting tool")]
         [InlineData("lag switch.ahk", "Lag switch tool")]
         [InlineData("LagMacro.ahk", "Lag switch tool")]
@@ -481,10 +484,11 @@ namespace PCCheck.Tests
         }
 
         [Fact]
-        public void Bootstrappers_are_context_only()
+        public void Launchers_macros_and_vpns_are_never_flagged()
         {
-            var sig = m.MatchName("Bloxstrap.exe");
-            Assert.Equal(Severity.Info, sig.Severity);
+            // Lucid only reports cheats and tampering.
+            foreach (var name in new[] { "Bloxstrap.exe", "Fishstrap.exe", "Voidstrap.exe", "AutoHotkey64.exe", "TinyTask.exe", "NordVPN.exe", "ExitLag.exe", "HD-Player.exe", "rbxfpsunlocker.exe", "vmware.exe" })
+                Assert.Null(m.MatchName(name));
         }
 
         [Fact]
@@ -1186,6 +1190,179 @@ namespace PCCheck.Tests
             Assert.Equal("Unknown loader", sig.Category);
             Assert.Equal(Severity.Medium, sig.Severity);
             Assert.Equal("Solara", m.MatchName("SolaraLoader.exe").Name);
+        }
+    }
+
+    /// <summary>Lucid reports cheats and tampering only.</summary>
+    public class ReportPolicyTests
+    {
+        static Finding F(string group, string category, Severity sev) { return new Finding { Name = "x", Group = group, Category = category, Severity = sev }; }
+
+        [Fact]
+        public void Cheats_tampering_and_cheat_hardware_are_kept()
+        {
+            Assert.True(ReportPolicy.Keep(F(Groups.Cheat, "Internal executor", Severity.High)));
+            Assert.True(ReportPolicy.Keep(F(Groups.Tamper, "Tampering", Severity.Medium)));
+            Assert.True(ReportPolicy.Keep(F(Groups.Hardware, "DMA", Severity.Medium)));
+            Assert.True(ReportPolicy.Keep(F(Groups.Network, "Lag switch", Severity.Medium)));
+            Assert.True(ReportPolicy.Keep(F(Groups.Cheat, "FastFlag injector", Severity.High)));
+        }
+
+        [Fact]
+        public void Everything_else_is_dropped()
+        {
+            Assert.False(ReportPolicy.Keep(F(Groups.Context, "Roblox launcher (allowed)", Severity.Info)));
+            Assert.False(ReportPolicy.Keep(F(Groups.FastFlags, "FastFlag: Desync and physics", Severity.Medium)));
+            Assert.False(ReportPolicy.Keep(F(Groups.Network, "VPN", Severity.Medium)));
+            Assert.False(ReportPolicy.Keep(F(Groups.Cheat, "Macro", Severity.Medium)));
+            Assert.False(ReportPolicy.Keep(F(Groups.Context, "USB drive", Severity.Info)));
+            Assert.False(ReportPolicy.Keep(F(Groups.Cheat, "Internal executor", Severity.Info)));
+            Assert.False(ReportPolicy.Keep(F(Groups.Cheat, "PowerShell script", Severity.Medium)));   // a common installer, not a cheat
+        }
+    }
+
+    /// <summary>Ways cheats are disguised or launched so a checker misses them.</summary>
+    public class EvasionTests
+    {
+        readonly Matcher m = new Matcher(Repo.Signatures());
+
+        [Theory]
+        [InlineData("Sol\u0430ra.exe")]          // Cyrillic a
+        [InlineData("Pot\u0430ssium.exe")]
+        [InlineData("Sola\u200Bra.exe")]          // zero-width space
+        [InlineData("\uFF33\uFF4F\uFF4C\uFF41\uFF52\uFF41.exe")]   // full-width letters
+        public void Look_alike_names_still_match(string name)
+        {
+            Assert.NotNull(m.MatchName(System.Text.RegularExpressions.Regex.Unescape(name)));
+        }
+
+        [Fact]
+        public void Hidden_characters_are_spotted()
+        {
+            Assert.True(TraceParsers.HasHiddenCharacters("Sol\u0430ra.exe"));        // Cyrillic a in a Latin name
+            Assert.True(TraceParsers.HasHiddenCharacters("photo\u202Egnp.exe"));     // right-to-left override
+            Assert.False(TraceParsers.HasHiddenCharacters("Discord.exe"));
+            Assert.False(TraceParsers.HasHiddenCharacters("\u041F\u0440\u0438\u0432\u0435\u0442.exe"));   // a fully Cyrillic name is just a Russian name
+        }
+
+        [Theory]
+        [InlineData(@"C:\Users\a\Downloads\cat.png", true)]
+        [InlineData(@"C:\Users\a\Desktop\notes.txt", true)]
+        [InlineData(@"C:\Users\a\AppData\Local\Temp\is-ABC.tmp", false)]
+        [InlineData(@"C:\Program Files\Discord\Discord.exe", false)]
+        [InlineData(@"C:\x\notes.txt:loader.exe", false)]
+        public void Programs_disguised_as_other_files(string path, bool disguised)
+        {
+            Assert.Equal(disguised, TraceParsers.IsDisguisedProgramPath(path));
+        }
+
+        [Fact]
+        public void Letterless_drives_and_loader_drivers()
+        {
+            Assert.True(TraceParsers.IsLetterlessVolumePath(@"\Device\HarddiskVolume7\x\loader.exe"));
+            Assert.False(TraceParsers.IsLetterlessVolumePath(@"C:\x\loader.exe"));
+            Assert.True(TraceParsers.IsLoaderDriver(@"C:\Users\a\AppData\Local\Temp\iqvw64e.sys"));
+            Assert.False(TraceParsers.IsLoaderDriver(@"C:\Windows\System32\drivers\nvlddmkm.sys"));
+        }
+
+        [Fact]
+        public void Overlays_are_not_injections()
+        {
+            Assert.True(TraceParsers.IsKnownOverlayModule(@"C:\Users\a\AppData\Local\Discord\app-1.0\modules\discord_hook\DiscordHook64.dll"));
+            Assert.True(TraceParsers.IsKnownOverlayModule(@"C:\ProgramData\obs-studio-hook\graphics-hook64.dll"));
+            Assert.False(TraceParsers.IsKnownOverlayModule(@"C:\Users\a\AppData\Local\Temp\x.dll"));
+        }
+
+        [Fact]
+        public void Cheat_login_library_is_found_in_program_bytes()
+        {
+            var bytes = System.Text.Encoding.ASCII.GetBytes("....MZ....//" + Parsers.Rot13("xrlnhgu.jva") + "/api/1.2/....");
+            Assert.True(TraceParsers.HasCheatAuthLibrary(bytes));
+            Assert.False(TraceParsers.HasCheatAuthLibrary(System.Text.Encoding.ASCII.GetBytes("just a normal program")));
+        }
+
+        [Fact]
+        public void This_app_is_never_matched_as_the_Lucid_executor()
+        {
+            Assert.Null(m.MatchName("Lucid.exe"));
+            Assert.Null(m.MatchName("LUCID.EXE-1A2B3C4D.pf"));
+            Assert.NotNull(m.MatchName("LucidExecutor.exe"));
+        }
+
+        [Theory]
+        [InlineData("Lynx.exe")]
+        [InlineData("AppleWare.exe")]
+        [InlineData("RoninExternal.exe")]
+        public void New_cheats_are_on_the_list(string name)
+        {
+            Assert.NotNull(m.MatchName(name));
+        }
+    }
+
+    /// <summary>Ways to beat the check itself.</summary>
+    public class AntiBypassTests
+    {
+        const string App = @"C:\Users\a\Downloads\Lucid";
+        const string Win = @"C:\Windows";
+
+        [Theory]
+        [InlineData(@"C:\Windows\System32\ntdll.dll", true)]
+        [InlineData(@"C:\Users\a\Downloads\Lucid\WebView2Loader.dll", true)]
+        [InlineData(@"C:\Program Files\Avast Software\Avast\aswhook.dll", true)]
+        [InlineData(@"C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.2\MpOav.dll", true)]
+        [InlineData(@"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\131.0\EmbeddedBrowserWebView.dll", true)]
+        [InlineData(@"C:\Users\a\AppData\Local\Temp\hook.dll", false)]
+        [InlineData(@"C:\Users\a\Downloads\hider.dll", false)]
+        [InlineData(@"D:\stuff\x.dll", false)]
+        [InlineData(@"C:\ProgramData\x\x.dll", false)]
+        public void Files_loaded_into_Lucid_are_judged_by_where_they_come_from(string path, bool trusted)
+        {
+            Assert.Equal(trusted, TraceParsers.IsTrustedModulePath(path, App, Win));
+        }
+
+        [Fact]
+        public void Sandboxes_are_recognized_by_their_dll()
+        {
+            Assert.True(TraceParsers.IsSandboxModule(@"C:\Program Files\Sandboxie-Plus\SbieDll.dll"));
+            Assert.False(TraceParsers.IsSandboxModule(@"C:\Windows\System32\kernel32.dll"));
+        }
+
+        [Theory]
+        [InlineData(@"C:\Users\a\Documents\notes.txt:loader.exe", true)]
+        [InlineData(@"\\?\C:\Users\a\notes.txt:x.exe", true)]
+        [InlineData(@"C:\Users\a\Downloads\loader.exe", false)]
+        [InlineData(@"\\?\C:\Users\a\loader.exe", false)]
+        public void Programs_hidden_in_file_streams_are_found(string path, bool hidden)
+        {
+            Assert.Equal(hidden, TraceParsers.IsHiddenStreamPath(path));
+        }
+
+        [Theory]
+        [InlineData("Amcache.hve", true)]
+        [InlineData("PcaAppLaunchDic.txt", true)]
+        [InlineData("ConsoleHost_history.txt", true)]
+        [InlineData("SRUDB.dat", true)]
+        [InlineData("Security.evtx", true)]
+        [InlineData("notes.txt", false)]
+        [InlineData("Amcache.hve.LOG1", false)]
+        public void Deleting_the_records_checks_read_is_noticed(string name, bool record)
+        {
+            Assert.Equal(record, TraceParsers.ForensicRecordName(name) != null);
+        }
+
+        [Fact]
+        public void Report_code_changes_when_the_report_is_edited()
+        {
+            var r = new Report { Verdict = "flag", Finished = new DateTime(2026, 12, 4, 12, 0, 0), SessionCode = "K7Q2XM", PcId = "AB12" };
+            r.Findings.Add(new Finding { Name = "Solara", Category = "Internal executor", Evidence = Evidence.Ran, Path = @"C:\x\Solara.exe" });
+            string code = ReportWriter.ReportCode(r);
+            Assert.Matches("^[0-9A-F]{4}-[0-9A-F]{4}$", code);
+            Assert.Equal(code, ReportWriter.ReportCode(r));   // same report, same code
+            r.Findings.Clear();
+            Assert.NotEqual(code, ReportWriter.ReportCode(r));   // finding removed
+            r.Verdict = "clean";
+            Assert.NotEqual(code, ReportWriter.ReportCode(r));
+            Assert.Contains("Report code: **" + ReportWriter.ReportCode(r) + "**", ReportWriter.BuildDiscordText(r));
         }
     }
 }

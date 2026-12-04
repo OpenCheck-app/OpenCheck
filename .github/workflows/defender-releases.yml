@@ -1,8 +1,8 @@
 name: Defender check of published releases
 
-# Diagnostic: downloads each published OpenCheck release and checks it with Microsoft Defender the way a
+# Diagnostic: downloads each published Lucid release and checks it with Microsoft Defender the way a
 # real download is checked: latest definitions, real-time and cloud protection on, and the "downloaded from
-# the internet" mark on each file. OpenCheck is public, so Defender may send it to Microsoft for analysis.
+# the internet" mark on each file. Lucid is public, so Defender may send it to Microsoft for analysis.
 
 on:
   workflow_dispatch:
@@ -35,12 +35,12 @@ jobs:
           foreach ($t in $tags) {
             $dir = Join-Path $env:RUNNER_TEMP ("r_" + ($t -replace '[^0-9a-z.]', ''))
             New-Item -ItemType Directory -Force $dir | Out-Null
-            $url = "https://github.com/${{ github.repository }}/releases/download/$([uri]::EscapeDataString($t))/OpenCheck.zip"
-            $zip = Join-Path $dir "OpenCheck.zip"
+            $url = "https://github.com/${{ github.repository }}/releases/download/$([uri]::EscapeDataString($t))/Lucid.zip"
+            $zip = Join-Path $dir "Lucid.zip"
             try { Invoke-WebRequest $url -OutFile $zip -ErrorAction Stop } catch { "$t download failed"; continue }
             Set-Content -Path "${zip}:Zone.Identifier" -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$url"
             Expand-Archive $zip -DestinationPath (Join-Path $dir "x") -Force
-            $exe = Get-ChildItem (Join-Path $dir "x") -Recurse -Filter OpenCheck.exe | Select-Object -First 1
+            $exe = Get-ChildItem (Join-Path $dir "x") -Recurse -Filter Lucid.exe | Select-Object -First 1
             Set-Content -Path "$($exe.FullName):Zone.Identifier" -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$url"
             $res = @()
             foreach ($f in @($zip, $exe.FullName)) {

@@ -25,6 +25,38 @@ namespace PCCheck.Engine
         public const string Context = "Context";
     }
 
+    /// <summary>
+    /// What may appear in a report: cheats, cheat traces, cheat hardware and signs someone hid or wiped evidence.
+    /// Launchers, FastFlags, VPNs, USB drives, game lists and other context never appear, whatever a check produced.
+    /// </summary>
+    public static class ReportPolicy
+    {
+        static readonly string[] NeverShown =
+        {
+            "Macro", "VPN", "Game VPN / ping booster", "Roblox bootstrapper (allowed)", "Roblox tool (allowed)", "Roblox launcher (allowed)",
+            "FastFlag tool", "Emulator (can run mobile executors)", "Virtual machine", "USB drive", "Network driver", "PowerShell script", "Roblox"
+        };
+
+        public static bool Keep(Finding f)
+        {
+            if (f == null || f.Severity < Severity.Medium) return false;
+            string cat = f.Category ?? "";
+            if (NeverShown.Any(c => c.Equals(cat, StringComparison.OrdinalIgnoreCase))) return false;
+            if (cat.StartsWith("FastFlag", StringComparison.OrdinalIgnoreCase) && !cat.Equals("FastFlag injector", StringComparison.OrdinalIgnoreCase)) return false;
+            switch (f.Group)
+            {
+                case Groups.Cheat:
+                case Groups.Tamper:
+                case Groups.Hardware:
+                    return true;
+                case Groups.Network:
+                    return cat.Equals("Lag switch", StringComparison.OrdinalIgnoreCase);
+                default:
+                    return false;
+            }
+        }
+    }
+
     public static class Groups
     {
         public const string Cheat = "cheat";
@@ -114,6 +146,8 @@ namespace PCCheck.Engine
     public sealed class Report
     {
         public List<RobloxSession> Sessions = new List<RobloxSession>();
+        /// <summary>Programs that ran in the last 7 days. Shown on screen only: never copied, saved or covered by the report code.</summary>
+        public List<ActivityItem> Activity = new List<ActivityItem>();
         public string Verdict;          // flag, review, clean
         public string Who;
         public string Pc;
