@@ -179,6 +179,17 @@ namespace PCCheck.Engine
             }
         }
 
+        string ownSha;
+        /// <summary>The SHA-256 of the Lucid.exe that's running this check.</summary>
+        string OwnSha()
+        {
+            if (ownSha == null)
+            {
+                try { ownSha = SafeHash(Process.GetCurrentProcess().MainModule.FileName) ?? ""; } catch { ownSha = ""; }
+            }
+            return ownSha;
+        }
+
         void CheckDeletedRunsDuringGames()
         {
             if (sessions.Count == 0 || bamRuns.Count == 0) return;
@@ -197,9 +208,20 @@ namespace PCCheck.Engine
                 {
                     // Still on the PC: only worth asking about if it isn't signed by any publisher.
                     if (unsigned >= 5 || Native.IsSigned(run.Item1) != false) continue;
+                    string sha = SafeHash(run.Item1);
+                    if (sha != null && sha == OwnSha()) continue;   // this very copy of Lucid
                     unsigned++;
+                    string claims = null;
+                    try
+                    {
+                        var info = FileVersionInfo.GetVersionInfo(run.Item1);
+                        if (string.Equals(info.ProductName, "Lucid", StringComparison.OrdinalIgnoreCase)) claims = info.ProductVersion;
+                    }
+                    catch { }
                     var u = Simple("Unsigned program ran during a Roblox game", "Unknown program", Severity.Medium, Evidence.Ran, Groups.Cheat, run.Item2, run.Item1, "BAM + Roblox logs + signature check",
-                        "This program was run from a personal folder while " + game.Where + " was open, and it isn't signed by any publisher. Most real apps are signed; cheat loaders almost never are. It could still be a harmless tool, so ask what it is.");
+                        "This program was run from a personal folder while " + game.Where + " was open, and it isn't signed by any publisher. Most real apps are signed; cheat loaders almost never are. It could still be a harmless tool, so ask what it is." +
+                        (claims != null ? " It says it's Lucid " + claims + ". If that's an older copy of Lucid, its SHA-256 below matches that version's release page and it's harmless." : ""));
+                    u.Sha256 = sha;
                     u.RunTimes.Add(run.Item2);
                     u.Games.Add(new GameLink { Session = game, How = "during" });
                     Add(u);

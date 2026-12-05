@@ -827,7 +827,7 @@ function groupFindings(list){
     if (f.path) g.paths.add(f.path);
     (f.sources || []).forEach(s => g.sources.add(s));
     (f.runTimes || []).concat(f.time ? [f.time] : []).forEach(t => g.times.add(t));
-    (f.games || []).forEach(x => g.games.set(String(x.placeId), x));
+    (f.games || []).forEach(x => g.games.set(String(x.placeId) + "@" + x.start, x));   // one entry per game session, not per place
     g.runCount = Math.max(g.runCount, f.runCount || 0);
     const d = date(f.time); if (d && (!g.time || d > g.time)) g.time = d;
     if (!g.sha256 && f.sha256) g.sha256 = f.sha256;
@@ -1057,19 +1057,25 @@ function personal(a){ return /\\(downloads|desktop|documents|appdata\\local\\tem
 /* ---------- recent Roblox games, and whether a cheat was running during each ---------- */
 let gameFilter = "all";
 function gameRows(){
-  const cheats = groups.filter(g => g.group === "cheat");
+  const cheats = (report.findings || []).filter(f => f.group === "cheat");
+  const fileName = p => String(p || "").split("\\").pop();
   return (report.games || []).map(s => {
     const start = date(s.start), end = date(s.end) || (s.open ? new Date(report.finished) : null) || date(s.until);
-    const during = [];
-    for (const g of cheats){
-      const linked = !s.lost && g.games.has(String(s.placeId));   // a deleted log has no place to match on, only times
-      const ran = start && [...g.times].map(date).some(d => d && d >= new Date(+start - 5 * 6e4) && d <= (end || new Date(+start + 3 * 36e5)));
-      if (linked || ran) during.push(g.name);
+    const during = [], ask = [];
+    for (const f of cheats){
+      // Linked to this exact session (same place and join time), or one of the finding's own run times falls inside it.
+      // Each finding is checked on its own: merging them, or matching on the place alone, would mark every visit.
+      const linked = (f.games || []).some(x => String(x.placeId) === String(s.placeId) && x.start === s.start);
+      const ran = start && (f.runTimes || []).concat(f.time ? [f.time] : []).map(date).some(d => d && d >= new Date(+start - 5 * 6e4) && d <= (end || new Date(+start + 3 * 36e5)));
+      if (!(linked || ran)) continue;
+      const label = f.cheat ? f.name : (f.path ? fileName(f.path) : f.name);
+      const list = f.cheat ? during : ask;   // named cheats vs things to ask about (like an unsigned program)
+      if (!list.includes(label)) list.push(label);
     }
-    return { s, start, end, during, kicked: !!s.kick, anticheat: s.kick === "268" };
+    return { s, start, end, during, ask, kicked: !!s.kick, anticheat: s.kick === "268" };
   }).sort((a, b) => (b.start || 0) - (a.start || 0));
 }
-const GAME_FILTERS = [["all", "All", () => true], ["cheat", "Cheat running", x => x.during.length > 0], ["kick", "Kicked", x => x.kicked]];
+const GAME_FILTERS = [["all", "All", () => true], ["cheat", "Cheat running", x => x.during.length > 0], ["ask", "Something to ask about", x => x.ask.length > 0], ["kick", "Kicked", x => x.kicked]];
 function renderGames(){
   const rows = gameRows();
   $("gameCount").textContent = String(rows.length);
@@ -1094,7 +1100,8 @@ function renderGames(){
     if (x.during.length) st.append(el("span", "chip del", "Cheat running: " + x.during.slice(0, 3).join(", ")));
     if (x.anticheat) st.append(el("span", "chip list", "Kicked by Roblox anti-cheat (268)"));
     else if (x.kicked) st.append(el("span", "chip del", "Kicked: " + String(x.s.kick).slice(0, 60)));
-    if (!x.during.length && !x.kicked) st.append(el("span", "chip", "Nothing found"));
+    if (x.ask.length) st.append(el("span", "chip warn", "Ask about: " + x.ask.slice(0, 3).join(", ")));
+    if (!x.during.length && !x.ask.length && !x.kicked) st.append(el("span", "chip", "Nothing found"));
     r.append(g, el("span", "tm", x.start ? fmt(x.start) : "Unknown"), el("span", "tm", mins ? (mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min") : (x.s.lost ? "Unknown" : x.s.open ? "Still open" : "")), st);
     box.append(r);
   }
